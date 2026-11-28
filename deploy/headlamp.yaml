@@ -1,0 +1,65 @@
+# Headlamp, the Kubernetes project's web UI. Based on the upstream manifest
+# (kubernetes-sigs/headlamp, kubernetes-headlamp.yaml), pinned to a release.
+#
+# headlamp-admin is bound to cluster-admin so the UI can show everything.
+# That is fine for a local kind cluster and wrong for anything shared.
+kind: Service
+apiVersion: v1
+metadata:
+  name: headlamp
+  namespace: kube-system
+spec:
+  ports:
+  - port: 80
+    targetPort: 4466
+  selector:
+    k8s-app: headlamp
+---
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: headlamp
+  namespace: kube-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      k8s-app: headlamp
+  template:
+    metadata:
+      labels:
+        k8s-app: headlamp
+    spec:
+      containers:
+      - name: headlamp
+        image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
+        args:
+        - "-in-cluster"
+        - "-plugins-dir=/headlamp/plugins"
+        ports:
+        - containerPort: 4466
+          name: http
+        readinessProbe:
+          httpGet: {path: /, port: 4466}
+          initialDelaySeconds: 5
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+---
+kind: ServiceAccount
+apiVersion: v1
+metadata:
+  name: headlamp-admin
+  namespace: kube-system
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: headlamp-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: headlamp-admin
+  namespace: kube-system

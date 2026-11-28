@@ -1,0 +1,130 @@
+# The orchestration side of the platform: Temporal and the Temporal worker.
+# Rendered by scripts/deploy.sh, which fills in ${WORKER_IMAGE} and
+# ${TEMPORAL_IMAGE}.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+  labels:
+    # Substrate's NetworkPolicy admits control-plane clients only from
+    # namespaces carrying this label.
+    ate.dev/api-access: "true"
+---
+# Temporal dev server: one process, SQLite file, Web UI on 8233.
+# Good for a POC; replace with the Helm chart and Postgres on GKE.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: temporal-data
+  namespace: platform
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temporal
+  namespace: platform
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # the SQLite file allows one writer
+  selector:
+    matchLabels: {app: temporal}
+  template:
+    metadata:
+      labels: {app: temporal}
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+      - name: temporal
+        image: ${TEMPORAL_IMAGE}
+        args:
+        - server
+        - start-dev
+        - --ip=0.0.0.0
+        - --ui-ip=0.0.0.0
+        - --db-filename=/data/temporal.db
+        - --namespace=default
+        ports:
+        - {name: grpc, containerPort: 7233}
+        - {name: ui, containerPort: 8233}
+        readinessProbe:
+          tcpSocket: {port: 7233}
+          periodSeconds: 3
+        volumeMounts:
+        - {name: data, mountPath: /data}
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: temporal-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: temporal
+  namespace: platform
+spec:
+  selector: {app: temporal}
+  ports:
+  - {name: grpc, port: 7233, targetPort: grpc}
+  - {name: ui, port: 8233, targetPort: ui}
+---
+# The Temporal worker's identity. Substrate knows it two ways:
+#   control plane: system:serviceaccount:platform:temporal-worker (token)
+#   router:        spiffe://cluster.local/ns/platform/sa/temporal-worker (pod cert)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: temporal-worker
+  namespace: platform
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temporal-worker
+  namespace: platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: temporal-worker}
+  template:
+    metadata:
+      labels: {app: temporal-worker}
+    spec:
+      serviceAccountName: temporal-worker
+      containers:
+      - name: worker
+        image: ${WORKER_IMAGE}
+        env:
+        - {name: TEMPORAL_ADDRESS, value: "temporal.platform.svc:7233"}
+        volumeMounts:
+        - {name: ate, mountPath: /var/run/ate, readOnly: true}
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+      volumes:
+      - name: ate
+        projected:
+          sources:
+          # CA that signs both ate-api-server's and the router's serving certs.
+          - clusterTrustBundle:
+              signerName: servicedns.podcert.ate.dev/identity
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: ca.crt
+          # Bearer token for the control plane.
+          - serviceAccountToken:
+              audience: api.ate-system.svc
+              path: token
+          # Client certificate for the router (private key + chain in one file).
+          - podCertificate:
+              signerName: podidentity.podcert.ate.dev/identity
+              keyType: ECDSAP256
+              credentialBundlePath: credential-bundle.pem

@@ -1,0 +1,28 @@
+# Blueprint for the placeholder agent: which image to run and how big the
+# sandbox is. Templates are immutable in Substrate, so scripts/deploy.sh names
+# each one after its image digest (${TEMPLATE_NAME}) and creates a new template
+# whenever the agent image changes.
+metadata:
+  atespace: platform
+  name: ${TEMPLATE_NAME}
+workerSelector:
+  matchLabels:
+    workload: agents
+containers:
+- name: agent
+  image: ${AGENT_IMAGE}
+  command:
+  - python
+  - /app/agent.py
+  # ResumeActor returns only once the agent answers here.
+  wakeupProbe:
+    httpGet:
+      path: /readyz
+      port: 80
+resources:
+  limits:
+    cpuMillicores: 500
+    memoryBytes: 268435456 # 256Mi
+snapshotConfig:
+  # Capture process memory, not just files, so in-memory state survives suspend.
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

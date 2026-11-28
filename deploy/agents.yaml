@@ -1,0 +1,25 @@
+# The runtime side: warm sandbox capacity for agents. Kept in its own namespace
+# so sandbox hosts running untrusted agent code do not share a namespace with
+# the orchestrator. Rendered by scripts/deploy.sh (${ATEWORKER_IMAGE}).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-agents
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: agents
+  namespace: platform-agents
+  labels:
+    workload: agents
+spec:
+  # Two warm sandbox hosts. Each can hold several actors, up to the limits below.
+  replicas: 2
+  workerImage: ${ATEWORKER_IMAGE}
+  sandboxClasses:
+  - name: gvisor
+  template:
+    resources:
+      limits: {cpu: "1", memory: 1Gi}
+      requests: {cpu: 250m, memory: 1Gi}
