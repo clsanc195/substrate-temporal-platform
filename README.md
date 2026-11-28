@@ -14,15 +14,17 @@ One Temporal workflow drives one Substrate actor, and they share a name.
 | Path | What it is |
 |---|---|
 | `agents/stub` | Placeholder agent (Python) that runs inside the actor, with its Dockerfile and actor template. Keeps state in memory; no LLM. |
-| `cmd/worker` | Temporal worker: runs the workflow and the activities that call Substrate. |
-| `internal/session` | The `AgentSession` workflow and its activities. |
-| `internal/substrate` | Client for Substrate's control plane (gRPC, token) and router (HTTPS, mTLS). |
+| `orchestrator/app/workflow.py` | The `AgentSession` Temporal workflow (Python): when to wake, suspend and delete the agent. |
+| `orchestrator/app/activities.py` | The steps the workflow runs: calls to Substrate and to the agent. |
+| `orchestrator/app/substrate.py` | Connections to Substrate's control plane (gRPC, token) and router (HTTPS, mTLS). |
+| `orchestrator/proto` | Substrate's API definition, copied from v1.0.1; Python stubs are generated at image build. |
 | `deploy/` | Kubernetes manifests and the access policy. |
 | `scripts/deploy.sh` | Builds images and deploys everything except Substrate itself. |
 
 ## Prerequisites
 
-Docker (16 GB memory or more), Go 1.27+, `kubectl`, `make`.
+Docker (16 GB memory or more), `kubectl`, `make`, and Go 1.27+. The platform code is all Python and
+runs in containers; Go is needed only to build Substrate's installer and its `kubectl ate` plugin.
 
 ## Run it
 

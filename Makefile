@@ -48,10 +48,10 @@ down: ## Delete the kind cluster and registry
 
 session: ## Start a session:            make session NAME=demo-1 [IDLE=30]
 	$(TEMPORAL) workflow start --type AgentSession --task-queue agent-sessions --workflow-id $(NAME) \
-	  --input '{"Atespace":"$(ATESPACE)","Template":"$(shell cat .deps/current-template)","IdleSuspendSeconds":$(IDLE)}'
+	  --input '{"atespace":"$(ATESPACE)","template":"$(shell cat .deps/current-template)","idle_suspend_seconds":$(IDLE)}'
 
 turn: ## Send the agent a turn:      make turn NAME=demo-1 MSG="hi" [WORK=5]
-	$(TEMPORAL) workflow signal --workflow-id $(NAME) --name turn --input '{"Input":"$(MSG)","WorkSeconds":$(WORK)}'
+	$(TEMPORAL) workflow signal --workflow-id $(NAME) --name turn --input '{"input":"$(MSG)","work_seconds":$(WORK)}'
 
 status: ## Show a session's state:      make status NAME=demo-1
 	@$(TEMPORAL) workflow query --workflow-id $(NAME) --type status | sed -n 's/.*QueryResult  //p' | python3 -m json.tool

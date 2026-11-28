@@ -22,10 +22,11 @@ render() { sed -e "s|\${WORKER_IMAGE}|${WORKER_IMAGE:-}|g" -e "s|\${TEMPORAL_IMA
                -e "s|\${ATEWORKER_IMAGE}|${ATEWORKER_IMAGE:-}|g" -e "s|\${AGENT_IMAGE}|${AGENT_IMAGE:-}|g" \
                -e "s|\${TEMPLATE_NAME}|${TEMPLATE_NAME:-}|g" "$1"; }
 
-build_push() { # name, build context, extra docker build args... -> prints digest-pinned reference
+build_push() { # name, build context -> prints digest-pinned reference
   local name="$1" context="$2" ref="${REGISTRY}/poc-$1:latest"
-  shift 2
-  docker build -q --platform "linux/${ARCH}" "$@" -t "${ref}" "${context}" >/dev/null
+  # No provenance attestation: it embeds a timestamp, which would change the
+  # digest (and so create a new actor template) on every build of the same code.
+  docker build -q --provenance=false --platform "linux/${ARCH}" -t "${ref}" "${context}" >/dev/null
   docker push -q "${ref}" >/dev/null
   docker inspect --format '{{index .RepoDigests 0}}' "${ref}"
 }
@@ -33,15 +34,11 @@ build_push() { # name, build context, extra docker build args... -> prints diges
 ARCH="$(k get nodes -o jsonpath='{.items[0].status.nodeInfo.architecture}')"
 AGENT="${AGENT:-stub}" # a directory under agents/
 
-echo "==> Building the Temporal worker"
-mkdir -p bin/linux
-CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" go build -trimpath -o bin/linux/worker ./cmd/worker
-
 echo "==> Building and pushing images"
 AGENT_IMAGE="$(build_push "agent-${AGENT}" "agents/${AGENT}")"
-WORKER_IMAGE="$(build_push worker . --build-arg TARGET=worker)"
-echo "    agent:  ${AGENT_IMAGE}"
-echo "    worker: ${WORKER_IMAGE}"
+WORKER_IMAGE="$(build_push orchestrator orchestrator)"
+echo "    agent:        ${AGENT_IMAGE}"
+echo "    orchestrator: ${WORKER_IMAGE}"
 
 # Reuse the sandbox-host image the Substrate install already built.
 ATEWORKER_DIGEST="$(curl -fsS -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
