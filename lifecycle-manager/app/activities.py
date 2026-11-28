@@ -14,7 +14,7 @@ from temporalio.exceptions import ApplicationError
 import ateapi_pb2 as pb  # generated at image build from proto/ateapi.proto
 
 from . import substrate
-from .models import ActorRef, Placement, TurnRequest, TurnResult
+from .models import ActorRef, AskRequest, AskResult, Placement
 
 _REJECTED = {grpc.StatusCode.INVALID_ARGUMENT, grpc.StatusCode.NOT_FOUND, grpc.StatusCode.PERMISSION_DENIED}
 
@@ -96,33 +96,32 @@ class SubstrateActivities:
                 if err.code() != grpc.StatusCode.NOT_FOUND:
                     raise
 
-    @activity.defn(name="RunTurn")
-    async def run_turn(self, req: TurnRequest) -> TurnResult:
-        """Posts a turn to the agent and polls until it finishes.
+    @activity.defn(name="RunAsk")
+    async def run_ask(self, req: AskRequest) -> AskResult:
+        """Hands the agent one piece of work and waits until it is finished.
 
-        Heartbeats let Temporal notice quickly if this worker dies. The agent
-        treats the turn ID as an idempotency key, so a retry re-attaches to
-        the turn in progress instead of starting the work again.
+        Heartbeats let Temporal notice quickly if this process dies. The agent
+        treats the ask ID as an idempotency key, so a retry re-attaches to the
+        work in progress instead of starting it again.
         """
         async with substrate.router(self._cfg, req.actor.atespace, req.actor.name) as agent:
-            posted = await agent.post(
-                "/turn", json={"id": req.turn_id, "input": req.input, "work_seconds": req.work_seconds}
-            )
+            posted = await agent.post("/v1/asks", json={"id": req.ask_id, "input": req.input})
             if posted.status_code == 400:
-                raise ApplicationError(
-                    f"agent rejected turn: {posted.text.strip()}", type="TurnRejected", non_retryable=True
-                )
+                raise ApplicationError(f"agent rejected the request: {posted.text.strip()}", type="AgentFailed",
+                                       non_retryable=True)
             posted.raise_for_status()
 
             while True:
-                # A 404 here means the agent no longer knows the turn (its state
+                # A 404 here means the agent no longer knows the ask (its state
                 # was rolled back). Raising makes Temporal retry, which re-posts.
-                polled = await agent.get(f"/turn/{req.turn_id}")
+                polled = await agent.get(f"/v1/asks/{req.ask_id}")
                 polled.raise_for_status()
-                turn = polled.json()
-                if turn["status"] == "done":
-                    return TurnResult(
-                        output=turn["output"], instance_id=turn["instance_id"], turn_count=turn["turn_count"]
-                    )
-                activity.heartbeat(turn.get("progress", 0))
+                ask = polled.json()
+                if ask["status"] == "done":
+                    info = (await agent.get("/v1/info")).json()
+                    return AskResult(output=ask.get("output"), instance_id=info.get("instance_id", ""))
+                if ask["status"] == "failed":
+                    # The agent's own code failed. Retrying would only repeat it.
+                    raise ApplicationError(ask.get("error") or "agent failed", type="AgentFailed", non_retryable=True)
+                activity.heartbeat(ask.get("progress"))
                 await asyncio.sleep(1)

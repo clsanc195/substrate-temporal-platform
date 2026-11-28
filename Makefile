@@ -2,20 +2,21 @@ SHELL := /bin/bash
 export PATH := $(PATH):$(shell go env GOPATH)/bin
 
 SUBSTRATE := .deps/substrate
-ATESPACE  := platform
-TEMPORAL  := kubectl -n platform exec deploy/temporal -- temporal
-ATE       := kubectl ate
-# kubectl-ate warns on every call that it uses the shared install identity.
-QUIET     := 2> >(grep -v 'no --token-file given' >&2)
-
-NAME ?= demo-1
-MSG  ?= hello
-WORK ?= 5
-IDLE ?= 30
-
 SUBSTRATE_VERSION := v1.0.1
+# The refunds team's workflow engine (their Temporal), used by the demo targets.
+TEAM_TEMPORAL := kubectl -n team-refunds exec deploy/temporal -- temporal
+# The platform's agent lifecycle manager, reached from inside the cluster.
+MANAGER := kubectl -n platform exec deploy/agent-lifecycle-manager -- python -c
+ATE := kubectl ate
+QUIET := 2> >(grep -v 'no --token-file given' >&2)
 
-.PHONY: help deps cluster substrate deploy up down session turn status end history actors workers agent-logs ui headlamp-token
+ID     ?= refund-1001
+AMOUNT ?= 480
+REASON ?= arrived broken
+BY     ?= dana
+
+.PHONY: help deps cluster substrate platform example up down refund refund-status approve reject agents \
+        hosts agent-logs ui headlamp-token
 
 help:
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -32,59 +33,67 @@ cluster: deps ## Create the kind cluster and local image registry
 substrate: ## Install Agent Substrate into the cluster (about 10 minutes)
 	cd $(SUBSTRATE) && ATE_INSTALL_KIND=true go run ./cmd/ate-setup deploy ate-system \
 	  --credential-provider='{"name":"k8s.io"}' \
-	  --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-system/sa/atenet-client,spiffe://cluster.local/ns/platform/sa/temporal-worker
+	  --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-system/sa/atenet-client,spiffe://cluster.local/ns/platform/sa/agent-lifecycle-manager
 	cd $(SUBSTRATE) && go install ./cmd/kubectl-ate
 
-deploy: ## Build and deploy Temporal, the worker, the WorkerPool and the agent template
-	./scripts/deploy.sh
+platform: ## Deploy the platform: agent lifecycle manager, its private Temporal, sandbox hosts
+	./scripts/deploy-platform.sh
 	kubectl apply -f deploy/headlamp.yaml
 
-up: deps cluster substrate deploy ## Everything, from nothing
+example: ## Deploy the example team: their agent, workflow engine and worker
+	./scripts/deploy-example.sh
+
+up: deps cluster substrate platform example ## Everything, from nothing
 
 down: ## Delete the kind cluster and registry
 	cd $(SUBSTRATE) && hack/delete-kind-cluster.sh
 
-## --- Sessions (one workflow = one agent actor) ----------------------------
+## --- The example business process (run as the refunds team) ----------------
 
-session: ## Start a session:            make session NAME=demo-1 [IDLE=30]
-	$(TEMPORAL) workflow start --type AgentSession --task-queue agent-sessions --workflow-id $(NAME) \
-	  --input '{"atespace":"$(ATESPACE)","template":"$(shell cat .deps/current-template)","idle_suspend_seconds":$(IDLE)}'
+refund: ## Start a refund request:  make refund ID=refund-1001 AMOUNT=480
+	$(TEAM_TEMPORAL) workflow start --type RefundRequest --task-queue refunds --workflow-id $(ID) \
+	  --input '{"order_id":"$(ID)","amount":$(AMOUNT),"reason":"$(REASON)"}'
 
-turn: ## Send the agent a turn:      make turn NAME=demo-1 MSG="hi" [WORK=5]
-	$(TEMPORAL) workflow signal --workflow-id $(NAME) --name turn --input '{"input":"$(MSG)","work_seconds":$(WORK)}'
+refund-status: ## Where a refund request stands:  make refund-status ID=refund-1001
+	@$(TEAM_TEMPORAL) workflow query --workflow-id $(ID) --type status | sed -n 's/.*QueryResult  //p' | python3 -m json.tool
 
-status: ## Show a session's state:      make status NAME=demo-1
-	@$(TEMPORAL) workflow query --workflow-id $(NAME) --type status | sed -n 's/.*QueryResult  //p' | python3 -m json.tool
+approve: ## A manager approves it:  make approve ID=refund-1001 BY=dana
+	$(TEAM_TEMPORAL) workflow signal --workflow-id $(ID) --name decide --input '{"approved":true,"by":"$(BY)"}'
 
-end: ## End a session and delete its actor: make end NAME=demo-1
-	$(TEMPORAL) workflow signal --workflow-id $(NAME) --name end
+reject: ## A manager rejects it:  make reject ID=refund-1001 BY=dana
+	$(TEAM_TEMPORAL) workflow signal --workflow-id $(ID) --name decide --input '{"approved":false,"by":"$(BY)"}'
 
-history: ## Show a session's event history: make history NAME=demo-1
-	$(TEMPORAL) workflow show --workflow-id $(NAME)
+## --- Looking at the platform ------------------------------------------------
 
-## --- Looking at the runtime -----------------------------------------------
+agents: ## List agents and whether each is running or frozen
+	@$(MANAGER) 'import json,urllib.request as u; a=json.load(u.urlopen("http://localhost:8080/v1/agents")); \
+	  print("%-44s %-10s %-9s %5s %7s  %s" % ("AGENT","TEAM","STATE","WAKES","FREEZES","VERSION")); \
+	  [print("%-44s %-10s %-9s %5d %7d  %s" % (x["agent_id"],x["team"],x["state"],x["wakes"],x["freezes"],x["version"])) for x in a]'
 
-actors: ## List actors and their state
-	@$(ATE) get actors -a $(ATESPACE) $(QUIET)
-
-workers: ## List Substrate workers (sandbox hosts) and their load
+hosts: ## List sandbox hosts and their load
 	@$(ATE) get workers $(QUIET)
 	@$(ATE) top workers $(QUIET)
 
-agent-logs: ## Follow an agent's logs (only while it is running): make agent-logs NAME=demo-1
-	$(ATE) logs actor $(NAME) -a $(ATESPACE) -f $(QUIET)
+agent-logs: ## Follow one agent's output (only while it is running):  make agent-logs AGENT=<id> TEAM=refunds
+	$(ATE) logs actor $(AGENT) -a $(or $(TEAM),refunds) -f $(QUIET)
 
 ui: ## Port-forward every UI to localhost (Ctrl-C to stop)
-	@echo "Temporal    http://localhost:8233   workflows, history, Temporal workers"
-	@echo "Headlamp    http://localhost:4466   cluster, pods, logs, WorkerPools (token: make headlamp-token)"
-	@echo "Jaeger      http://localhost:16686  traces of resume/suspend"
-	@echo "Prometheus  http://localhost:9090   Substrate metrics"
-	@echo "Router      http://localhost:4040/statusz  recent requests to actors"
+	@echo "For the solution team"
+	@echo "  Their workflows   http://localhost:8234   the team's own Temporal: refund requests, step by step"
+	@echo "For the platform"
+	@echo "  Lifecycle manager http://localhost:8080/docs   the API any workflow engine calls"
+	@echo "  Agent lifecycles  http://localhost:8233   the platform's private Temporal: wakes and freezes"
+	@echo "  Headlamp          http://localhost:4466   cluster, pods, logs (token: make headlamp-token)"
+	@echo "  Jaeger            http://localhost:16686  inside one wake or freeze"
+	@echo "  Prometheus        http://localhost:9090   runtime metrics"
+	@echo "  Router            http://localhost:4040/statusz  requests reaching agents"
 	@trap 'kill 0' INT TERM; \
-	kubectl -n platform     port-forward svc/temporal   8233:8233  >/dev/null & \
-	kubectl -n kube-system  port-forward svc/headlamp   4466:80    >/dev/null & \
-	kubectl -n otel-system  port-forward svc/jaeger     16686:16686 >/dev/null & \
-	kubectl -n otel-system  port-forward svc/prometheus 9090:9090  >/dev/null & \
+	kubectl -n team-refunds port-forward svc/temporal      8234:8233  >/dev/null & \
+	kubectl -n platform     port-forward svc/agent-lifecycle-manager 8080:80    >/dev/null & \
+	kubectl -n platform     port-forward svc/temporal      8233:8233  >/dev/null & \
+	kubectl -n kube-system  port-forward svc/headlamp      4466:80    >/dev/null & \
+	kubectl -n otel-system  port-forward svc/jaeger        16686:16686 >/dev/null & \
+	kubectl -n otel-system  port-forward svc/prometheus    9090:9090  >/dev/null & \
 	kubectl -n ate-system   port-forward deploy/atenet-router 4040:4040 >/dev/null & \
 	wait
 

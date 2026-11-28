@@ -1,6 +1,6 @@
-# The orchestration side of the platform: Temporal and the Temporal worker.
-# Rendered by scripts/deploy.sh, which fills in ${WORKER_IMAGE} and
-# ${TEMPORAL_IMAGE}.
+# The platform's own services: the agent lifecycle manager and the Temporal it uses
+# privately. Rendered by scripts/deploy-platform.sh, which fills in
+# ${MANAGER_IMAGE} and ${TEMPORAL_IMAGE}.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -10,8 +10,9 @@ metadata:
     # namespaces carrying this label.
     ate.dev/api-access: "true"
 ---
-# Temporal dev server: one process, SQLite file, Web UI on 8233.
-# Good for a POC; replace with the Helm chart and Postgres on GKE.
+# The platform's private Temporal: it keeps the agent lifecycle manager's bookkeeping
+# durable. Teams never connect to it. A dev server (one process, SQLite file)
+# is enough for a POC; use the Helm chart and Postgres on GKE.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -76,38 +77,45 @@ spec:
   - {name: grpc, port: 7233, targetPort: grpc}
   - {name: ui, port: 8233, targetPort: ui}
 ---
-# The Temporal worker's identity. Substrate knows it two ways:
-#   control plane: system:serviceaccount:platform:temporal-worker (token)
-#   router:        spiffe://cluster.local/ns/platform/sa/temporal-worker (pod cert)
+# The agent lifecycle manager: the API every workflow engine calls, plus the lifecycle
+# bookkeeping behind it. It is the only thing that holds credentials for the
+# agent runtime. Substrate knows it two ways:
+#   control plane: system:serviceaccount:platform:agent-lifecycle-manager (token)
+#   router:        spiffe://cluster.local/ns/platform/sa/agent-lifecycle-manager (pod cert)
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: temporal-worker
+  name: agent-lifecycle-manager
   namespace: platform
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: temporal-worker
+  name: agent-lifecycle-manager
   namespace: platform
 spec:
   replicas: 1
   selector:
-    matchLabels: {app: temporal-worker}
+    matchLabels: {app: agent-lifecycle-manager}
   template:
     metadata:
-      labels: {app: temporal-worker}
+      labels: {app: agent-lifecycle-manager}
     spec:
-      serviceAccountName: temporal-worker
+      serviceAccountName: agent-lifecycle-manager
       containers:
-      - name: worker
-        image: ${WORKER_IMAGE}
+      - name: manager
+        image: ${MANAGER_IMAGE}
         env:
         - {name: TEMPORAL_ADDRESS, value: "temporal.platform.svc:7233"}
+        ports:
+        - {name: http, containerPort: 8080}
+        readinessProbe:
+          httpGet: {path: /healthz, port: http}
+          periodSeconds: 3
         volumeMounts:
         - {name: ate, mountPath: /var/run/ate, readOnly: true}
         resources:
-          requests: {cpu: 50m, memory: 64Mi}
+          requests: {cpu: 50m, memory: 128Mi}
       volumes:
       - name: ate
         projected:
@@ -128,3 +136,13 @@ spec:
               signerName: podidentity.podcert.ate.dev/identity
               keyType: ECDSAP256
               credentialBundlePath: credential-bundle.pem
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-lifecycle-manager
+  namespace: platform
+spec:
+  selector: {app: agent-lifecycle-manager}
+  ports:
+  - {name: http, port: 80, targetPort: http}

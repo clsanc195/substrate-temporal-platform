@@ -1,7 +1,0 @@
-# Lets the Temporal worker manage actors in the "platform" atespace.
-metadata:
-  name: default
-bindings:
-- role: editor
-  members:
-  - user:system:serviceaccount:platform:temporal-worker

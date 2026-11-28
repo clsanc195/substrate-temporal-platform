@@ -1,0 +1,69 @@
+# Everything the refunds team runs themselves: their workflow engine and their
+# worker. None of it is part of the platform, and none of it holds credentials
+# for the agent runtime. Rendered by scripts/deploy-example.sh.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-refunds
+---
+# The team's workflow engine. A Temporal dev server here; it could be any engine.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temporal
+  namespace: team-refunds
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: temporal}
+  template:
+    metadata:
+      labels: {app: temporal}
+    spec:
+      containers:
+      - name: temporal
+        image: ${TEMPORAL_IMAGE}
+        args: [server, start-dev, --ip=0.0.0.0, --ui-ip=0.0.0.0, --namespace=default]
+        ports:
+        - {name: grpc, containerPort: 7233}
+        - {name: ui, containerPort: 8233}
+        readinessProbe:
+          tcpSocket: {port: 7233}
+          periodSeconds: 3
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: temporal
+  namespace: team-refunds
+spec:
+  selector: {app: temporal}
+  ports:
+  - {name: grpc, port: 7233, targetPort: grpc}
+  - {name: ui, port: 8233, targetPort: ui}
+---
+# The team's worker: their workflow code plus the platform SDK.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: refunds-worker
+  namespace: team-refunds
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: refunds-worker}
+  template:
+    metadata:
+      labels: {app: refunds-worker}
+    spec:
+      containers:
+      - name: worker
+        image: ${WORKER_IMAGE}
+        env:
+        - {name: TEMPORAL_ADDRESS, value: "temporal.team-refunds.svc:7233"}
+        - {name: LIFECYCLE_MANAGER_URL, value: "http://agent-lifecycle-manager.platform.svc"}
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}

@@ -1,0 +1,423 @@
+<div class="page">
+
+  <header class="mast">
+    <span class="eyebrow">Proof of concept · November 2026</span>
+    <h1>Agent platform</h1>
+    <p class="lede">A team brings an agent and a business workflow. The platform wakes the agent when there is work, freezes it when there is none, and brings it back with its memory intact. <b>No team writes any of that.</b></p>
+    <ul class="stack">
+      <li><b>Agent lifecycle manager</b> · the platform's one API</li>
+      <li><b>Agent Substrate</b> 1.0 · agent runtime</li>
+      <li><b>Kubernetes</b> 1.37 · foundation</li>
+      <li>Any workflow engine on the team's side</li>
+      <li>Running on one laptop today</li>
+    </ul>
+  </header>
+
+  <!-- ============================ FIGURE 1 ============================ -->
+  <section id="architecture">
+    <div class="sec-head">
+      <span class="kicker">Architecture</span>
+      <h2>The team's side, the platform's side, and one API between them</h2>
+      <p>A team's workflow asks an agent to do something. The agent lifecycle manager takes it from there: it creates the agent, wakes it, hands over the work, and freezes it again once it goes quiet. The workflow engine is the team's choice and sits outside the platform.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <svg viewBox="0 0 1334 850" role="img" aria-label="Architecture. On the left, a solution team owns a business workflow running on a workflow engine of their choice, and an agent packaged as a container. The workflow calls the platform's agent lifecycle manager to ask an agent for work and to release it; the agent is deployed through it too. Both calls will pass an authentication check that is still to be defined. Inside the platform, the agent lifecycle manager contains a work API, a deploy API with a freeze test, and lifecycle logic backed by durable records in a private Temporal. The agent lifecycle manager sends create, resume, suspend and delete commands to Agent Substrate's control plane and sends work to the agent through Substrate's router. Substrate places, freezes and restores agents on warm sandbox hosts and saves frozen agents to a snapshot store. Outbound calls leave through an egress gateway that blocks everything not allowed. All of it runs on Kubernetes.">
+          <defs>
+            <marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- the solution team -->
+          <rect x="16" y="30" width="220" height="438" rx="16" class="d-teambox"/>
+          <text x="34" y="55" class="d-cap c-own">SOLUTION TEAM</text>
+
+          <rect x="32" y="106" width="188" height="96" rx="8" class="d-own-tint"/>
+          <text x="46" y="131" class="d-h">Business workflow</text>
+          <text x="46" y="152" class="d-p">Their process, using the SDK:</text>
+          <rect x="44" y="164" width="164" height="28" rx="6" class="d-chip"/>
+          <text x="56" y="182" class="d-m c-ink">agent(…).ask(…)</text>
+
+          <rect x="32" y="220" width="188" height="96" rx="8" class="d-own-tint"/>
+          <text x="46" y="245" class="d-h">Agent</text>
+          <text x="46" y="266" class="d-p">Any code. Optional library:</text>
+          <rect x="44" y="278" width="164" height="28" rx="6" class="d-chip"/>
+          <text x="56" y="296" class="d-m c-ink">@agent.on_message</text>
+
+          <rect x="32" y="352" width="188" height="100" rx="8" class="d-ext"/>
+          <text x="46" y="377" class="d-h">Workflow engine</text>
+          <text x="46" y="398" class="d-p">Temporal, Camunda, jBPM</text>
+          <text x="46" y="414" class="d-p">or another. Their choice,</text>
+          <text x="46" y="430" class="d-p">outside the platform.</text>
+
+          <g transform="translate(94 0)">
+            <!-- the platform -->
+            <rect x="236" y="30" width="760" height="802" rx="16" class="d-cluster"/>
+            <text x="254" y="55" class="d-cap c-k8">THE PLATFORM</text>
+
+            <!-- band: agent lifecycle manager -->
+            <rect x="252" y="68" width="728" height="262" rx="11" class="d-band-wf"/>
+            <text x="268" y="92" class="d-cap c-wf">AGENT LIFECYCLE MANAGER</text>
+
+            <!-- the door: authentication, not designed yet -->
+            <rect x="268" y="106" width="70" height="210" rx="8" class="d-tbd"/>
+            <text x="303" y="197" text-anchor="middle" class="d-h">Auth</text>
+            <text x="303" y="216" text-anchor="middle" class="d-p">who is</text>
+            <text x="303" y="232" text-anchor="middle" class="d-p">calling?</text>
+            <rect x="282" y="284" width="42" height="18" rx="9" class="d-pill"/>
+            <text x="303" y="297" text-anchor="middle" class="d-m c-wf">TBD</text>
+
+            <rect x="352" y="106" width="612" height="210" rx="8" class="d-card"/>
+            <text x="368" y="132" class="d-h">Decides when each agent wakes, sleeps and is removed</text>
+            <text x="948" y="132" text-anchor="end" class="d-m">Python</text>
+
+            <rect x="368" y="146" width="182" height="58" rx="6" class="d-chip-wf"/>
+            <text x="382" y="169" class="d-l">Work API</text>
+            <text x="382" y="189" class="d-p">ask, wait, release</text>
+            <rect x="567" y="146" width="182" height="58" rx="6" class="d-chip-wf"/>
+            <text x="581" y="169" class="d-l">Deploy API</text>
+            <text x="581" y="189" class="d-p">new version, freeze test</text>
+            <rect x="766" y="146" width="182" height="58" rx="6" class="d-chip-wf"/>
+            <text x="780" y="169" class="d-l">Lifecycle logic</text>
+            <text x="780" y="189" class="d-p">wake, countdown, freeze</text>
+
+            <text x="368" y="238" class="d-p">Callers never ask for a wake or a freeze. The manager</text>
+            <text x="368" y="255" class="d-p">decides, from the work it has handed out. It is the only</text>
+            <text x="368" y="272" class="d-p">component with credentials for the agent runtime.</text>
+
+            <line x1="857" y1="204" x2="857" y2="228" class="d-arrow" marker-start="url(#ah1)" marker-end="url(#ah1)"/>
+            <rect x="766" y="228" width="182" height="72" rx="6" class="d-chip"/>
+            <text x="780" y="251" class="d-l">Lifecycle records</text>
+            <text x="780" y="270" class="d-p">one record per agent</text>
+            <text x="780" y="288" class="d-m">a private Temporal</text>
+
+            <!-- crossing: agent lifecycle manager to agent runtime -->
+            <line x1="433" y1="316" x2="433" y2="416" class="d-arrow" marker-end="url(#ah1)"/>
+            <text x="445" y="350" class="d-l">create · resume · suspend · delete</text>
+            <text x="445" y="366" class="d-m">gRPC · service token</text>
+            <line x1="720" y1="316" x2="720" y2="416" class="d-arrow" marker-end="url(#ah1)"/>
+            <text x="732" y="350" class="d-l">work for the agent</text>
+            <text x="732" y="366" class="d-m">HTTPS · mutual TLS</text>
+
+            <g transform="translate(0 80)">
+              <!-- band: agent runtime -->
+              <rect x="252" y="292" width="728" height="364" rx="11" class="d-band-rt"/>
+              <text x="268" y="316" class="d-cap c-rt">AGENT RUNTIME</text>
+              <text x="964" y="316" text-anchor="end" class="d-prod c-rt">Agent Substrate</text>
+
+              <rect x="268" y="336" width="230" height="88" rx="8" class="d-card"/>
+              <text x="284" y="362" class="d-h">Control plane</text>
+              <text x="284" y="384" class="d-p">Register of every agent.</text>
+              <text x="284" y="401" class="d-p">Places, freezes, restores.</text>
+
+              <rect x="618" y="336" width="346" height="88" rx="8" class="d-card"/>
+              <text x="634" y="362" class="d-h">Router</text>
+              <text x="634" y="384" class="d-p">Delivers each request to the right agent,</text>
+              <text x="634" y="401" class="d-p">waking it first if it is asleep.</text>
+
+              <rect x="268" y="468" width="230" height="164" rx="8" class="d-card"/>
+              <text x="284" y="494" class="d-h">Snapshot store</text>
+              <text x="284" y="515" class="d-p">Sleeping agents, saved whole.</text>
+              <rect x="284" y="534" width="58" height="50" rx="6" class="d-frozen"/>
+              <rect x="350" y="534" width="58" height="50" rx="6" class="d-frozen"/>
+              <rect x="416" y="534" width="58" height="50" rx="6" class="d-frozen"/>
+              <text x="313" y="563" text-anchor="middle" class="d-s c-own">agent</text>
+              <text x="379" y="563" text-anchor="middle" class="d-s c-own">agent</text>
+              <text x="445" y="563" text-anchor="middle" class="d-s c-own">agent</text>
+              <text x="284" y="612" class="d-m">memory + files · no compute</text>
+
+              <rect x="618" y="468" width="188" height="164" rx="8" class="d-card"/>
+              <text x="634" y="494" class="d-h">Warm sandbox hosts</text>
+              <rect x="628" y="508" width="82" height="112" rx="6" class="d-sub"/>
+              <text x="669" y="526" text-anchor="middle" class="d-m">host A</text>
+              <rect x="635" y="536" width="68" height="74" rx="6" class="d-own"/>
+              <text x="669" y="570" text-anchor="middle" class="d-on-own">Agent</text>
+              <text x="669" y="587" text-anchor="middle" class="d-on-own" style="font-weight:400">running</text>
+              <rect x="714" y="508" width="82" height="112" rx="6" class="d-sub"/>
+              <text x="755" y="526" text-anchor="middle" class="d-m">host B</text>
+              <rect x="721" y="536" width="68" height="74" rx="6" class="d-slot"/>
+              <text x="755" y="578" text-anchor="middle" class="d-p">free</text>
+
+              <rect x="878" y="468" width="86" height="164" rx="8" class="d-card"/>
+              <text x="890" y="494" class="d-h">Egress</text>
+              <text x="890" y="511" class="d-h">gateway</text>
+              <text x="890" y="538" class="d-p">Outbound</text>
+              <text x="890" y="554" class="d-p">calls are</text>
+              <text x="890" y="570" class="d-p">blocked</text>
+              <text x="890" y="586" class="d-p">unless</text>
+              <text x="890" y="602" class="d-p">allowed.</text>
+
+              <polyline points="498,392 558,392 558,520 618,520" class="d-arrow" marker-end="url(#ah1)"/>
+              <text x="568" y="450" class="d-l">places, freezes, restores</text>
+              <line x1="752" y1="424" x2="752" y2="468" class="d-arrow" marker-end="url(#ah1)"/>
+              <text x="762" y="450" class="d-l">delivers</text>
+              <line x1="498" y1="580" x2="618" y2="580" class="d-arrow" marker-start="url(#ah1)" marker-end="url(#ah1)"/>
+              <text x="558" y="571" text-anchor="middle" class="d-l">save · load</text>
+              <line x1="806" y1="550" x2="878" y2="550" class="d-arrow" marker-end="url(#ah1)"/>
+              <text x="842" y="541" text-anchor="middle" class="d-l">outbound</text>
+
+              <!-- band: foundation -->
+              <rect x="252" y="674" width="728" height="62" rx="11" class="d-band-k8"/>
+              <text x="268" y="698" class="d-cap c-k8">FOUNDATION</text>
+              <text x="964" y="698" text-anchor="end" class="d-prod c-k8">Kubernetes</text>
+              <text x="268" y="721" class="d-p">Compute nodes</text>
+              <text x="420" y="721" class="d-p">Workload identity and certificates</text>
+              <text x="690" y="721" class="d-p">Network rules</text>
+              <text x="830" y="721" class="d-p">Storage</text>
+
+              <!-- outside, right -->
+              <rect x="1088" y="500" width="136" height="100" rx="8" class="d-ext"/>
+              <text x="1102" y="526" class="d-h">Outside services</text>
+              <text x="1102" y="547" class="d-p">Model providers,</text>
+              <text x="1102" y="563" class="d-p">business systems</text>
+              <text x="1102" y="586" class="d-m">not connected yet</text>
+              <line x1="964" y1="550" x2="1088" y2="550" class="d-arrow d-dash" marker-end="url(#ah1)"/>
+              <text x="1042" y="541" text-anchor="middle" class="d-l">if allowed</text>
+            </g>
+          </g>
+
+          <!-- team to platform: drawn last so nothing covers them -->
+          <line x1="220" y1="154" x2="446" y2="154" class="d-arrow" marker-end="url(#ah1)"/>
+          <text x="283" y="146" text-anchor="middle" class="d-l">ask · release</text>
+          <line x1="220" y1="268" x2="446" y2="268" class="d-arrow" marker-end="url(#ah1)"/>
+          <text x="283" y="260" text-anchor="middle" class="d-l">deploy</text>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><span class="sw team"></span>Written and run by a solution team</li>
+        <li><span class="sw own"></span>The team's agent, running on the platform</li>
+        <li><span class="sw frozen"></span>The team's agent, frozen in storage</li>
+        <li><span class="sw"></span>Provided by the platform</li>
+        <li><span class="sw planned"></span>Outside the platform, or not connected yet</li>
+        <li><span class="sw tbd"></span>To be defined</li>
+      </ul>
+      <figcaption><b>Figure 1.</b> Components and the paths between them. A team's side holds no credentials for the agent runtime and never names it. Everything that happens to an agent is decided by the agent lifecycle manager and carried out by the runtime's control plane. The authentication check at the manager's door is still to be defined; today it accepts any caller inside the cluster.</figcaption>
+    </figure>
+
+    <div class="views">
+      <div>
+        <h3>For solution teams</h3>
+        <dl>
+          <div><dt>Their own engine's UI</dt><dd>Their business workflows, step by step. In the example, the team's Temporal.</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3>For platform operators</h3>
+        <dl class="four">
+          <div><dt>Agent lifecycle manager</dt><dd>The API, and the list of agents with their state.</dd></div>
+          <div><dt>Lifecycle records</dt><dd>Every wake, countdown and freeze, per agent.</dd></div>
+          <div><dt>Headlamp</dt><dd>The cluster: every pod and its logs.</dd></div>
+          <div><dt>Jaeger, Prometheus, router status</dt><dd>Inside the runtime: one operation, trends, requests.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FIGURE 2 ============================ -->
+  <section id="lifecycle">
+    <div class="sec-head">
+      <span class="kicker">Lifecycle</span>
+      <h2>One piece of work, end to end</h2>
+      <p>The example that runs today: a refund request that needs a manager's sign-off. Read left to right. Each row is one system. The team's workflow only ever says <em>ask</em>; the rows beneath it show what the platform does on its own as a result.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <svg viewBox="0 0 1240 662" role="img" aria-label="Lifecycle of one refund request in six phases. One: a request starts the team's workflow. Two: the workflow asks the agent to review the case; the agent lifecycle manager creates the agent and wakes it, the runtime restores it onto host A in about 50 milliseconds, the work is delivered through the router, and the answer flows back up to the workflow. Three: the agent lifecycle manager runs a 30 second idle countdown and then freezes the agent; the runtime saves its memory in about 130 milliseconds and frees the host. Four: the workflow waits 17 hours for sign-off while nothing runs and no compute is held. Five: the manager approves, the workflow asks again, the platform wakes the agent onto host B with its memory intact, and the refund is issued. Six: the workflow completes, its agent is released, and the platform removes it.">
+          <defs>
+            <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- guides -->
+          <line x1="206" y1="20" x2="206" y2="650" class="d-rule-2"/>
+          <line x1="316" y1="20" x2="316" y2="650" class="d-rule"/>
+          <line x1="556" y1="20" x2="556" y2="650" class="d-rule"/>
+          <line x1="676" y1="20" x2="676" y2="650" class="d-rule"/>
+          <line x1="816" y1="20" x2="816" y2="650" class="d-rule"/>
+          <line x1="1056" y1="20" x2="1056" y2="650" class="d-rule"/>
+          <line x1="16" y1="88" x2="1224" y2="88" class="d-rule-2"/>
+          <line x1="16" y1="190" x2="1224" y2="190" class="d-rule"/>
+          <line x1="16" y1="290" x2="1224" y2="290" class="d-rule"/>
+          <line x1="16" y1="382" x2="1224" y2="382" class="d-rule"/>
+          <line x1="16" y1="478" x2="1224" y2="478" class="d-rule"/>
+          <line x1="16" y1="556" x2="1224" y2="556" class="d-rule"/>
+          <line x1="746" y1="96" x2="746" y2="650" class="d-break"/>
+
+          <!-- phase headers -->
+          <text x="216" y="38" class="d-m">01</text><text x="216" y="57" class="d-h">Request</text><text x="216" y="75" class="d-m">Mon 16:02</text>
+          <text x="326" y="38" class="d-m">02</text><text x="326" y="57" class="d-h">Agent investigates</text><text x="326" y="75" class="d-m">a few seconds of work</text>
+          <text x="566" y="38" class="d-m">03</text><text x="566" y="57" class="d-h">Goes quiet</text><text x="566" y="75" class="d-m">30 s idle window</text>
+          <text x="686" y="38" class="d-m">04</text><text x="686" y="57" class="d-h">Waits for sign-off</text><text x="686" y="75" class="d-m">17 hours</text>
+          <text x="826" y="38" class="d-m">05</text><text x="826" y="57" class="d-h">Finishes the job</text><text x="826" y="75" class="d-m">Tue 09:14</text>
+          <text x="1066" y="38" class="d-m">06</text><text x="1066" y="57" class="d-h">Closes</text><text x="1066" y="75" class="d-m">seconds later</text>
+
+          <!-- row labels -->
+          <text x="16" y="130" class="d-h">The business</text><text x="16" y="148" class="d-p">people and systems</text>
+          <text x="16" y="228" class="d-h c-own">Team's workflow</text><text x="16" y="246" class="d-p">their engine, their steps</text>
+          <text x="16" y="324" class="d-h c-wf">Agent lifecycle manager</text><text x="16" y="342" class="d-p">decides wake and freeze</text>
+          <text x="16" y="420" class="d-h c-rt">Agent runtime</text><text x="16" y="438" class="d-p">Agent Substrate</text>
+          <text x="16" y="512" class="d-h c-own">The agent</text><text x="16" y="530" class="d-p">one per workflow</text>
+          <text x="16" y="596" class="d-h">Compute in use</text><text x="16" y="614" class="d-p">sandbox host slots held</text>
+
+          <!-- row 1: business events -->
+          <rect x="216" y="124" width="92" height="46" rx="7" class="d-card"/>
+          <text x="226" y="143" class="d-s">Refund</text><text x="226" y="159" class="d-s">request</text>
+          <rect x="424" y="108" width="126" height="62" rx="7" class="d-card"/>
+          <text x="435" y="127" class="d-s">Agent recommends</text><text x="435" y="143" class="d-s">a $480 refund;</text><text x="435" y="159" class="d-s">needs sign-off</text>
+          <rect x="824" y="124" width="104" height="46" rx="7" class="d-card"/>
+          <text x="836" y="143" class="d-s">Manager</text><text x="836" y="159" class="d-s">approves</text>
+          <rect x="942" y="124" width="108" height="46" rx="7" class="d-card"/>
+          <text x="953" y="143" class="d-s">Refund issued,</text><text x="953" y="159" class="d-s">customer told</text>
+
+          <line x1="232" y1="170" x2="232" y2="225" class="d-arrow" marker-end="url(#ah2)"/><text x="239" y="202" class="d-l">start</text>
+          <line x1="540" y1="226" x2="540" y2="171" class="d-arrow" marker-end="url(#ah2)"/><text x="533" y="202" text-anchor="end" class="d-l">outcome</text>
+          <line x1="834" y1="170" x2="834" y2="225" class="d-arrow" marker-end="url(#ah2)"/><text x="841" y="202" class="d-l">approval</text>
+          <line x1="1040" y1="226" x2="1040" y2="171" class="d-arrow" marker-end="url(#ah2)"/><text x="1033" y="202" text-anchor="end" class="d-l">outcome</text>
+
+          <!-- row 2: the team's workflow -->
+          <rect x="232" y="226" width="852" height="22" rx="5" class="d-own"/>
+          <rect x="540" y="226" width="294" height="22" class="d-gap"/>
+          <rect x="540" y="226.5" width="294" height="21" class="d-frozen"/>
+          <text x="386" y="241" text-anchor="middle" class="d-on-own">under review</text>
+          <text x="640" y="241" text-anchor="middle" class="d-s c-own">waiting for sign-off</text>
+          <text x="959" y="241" text-anchor="middle" class="d-on-own">issuing the refund</text>
+          <circle cx="1084" cy="237" r="6.5" class="d-team-end"/>
+          <text x="1097" y="241" class="d-l">complete</text>
+
+          <line x1="334" y1="248" x2="334" y2="305" class="d-arrow" marker-end="url(#ah2)"/><text x="341" y="281" class="d-l">ask</text>
+          <line x1="540" y1="306" x2="540" y2="249" class="d-arrow" marker-end="url(#ah2)"/><text x="533" y="281" text-anchor="end" class="d-l">answer</text>
+          <line x1="852" y1="248" x2="852" y2="305" class="d-arrow" marker-end="url(#ah2)"/><text x="859" y="281" class="d-l">ask</text>
+          <line x1="1040" y1="306" x2="1040" y2="249" class="d-arrow" marker-end="url(#ah2)"/><text x="1033" y="281" text-anchor="end" class="d-l">answer</text>
+          <line x1="1084" y1="248" x2="1084" y2="305" class="d-arrow" marker-end="url(#ah2)"/><text x="1091" y="281" class="d-l">release</text>
+
+          <!-- row 3: the lifecycle manager's record for this agent -->
+          <rect x="334" y="306" width="770" height="22" rx="5" class="d-wf-solid"/>
+          <rect x="540" y="306" width="88" height="22" class="d-wf-mid"/>
+          <rect x="628" y="306" width="224" height="22" class="d-gap"/>
+          <rect x="628" y="306.5" width="224" height="21" class="d-wf-wait"/>
+          <text x="437" y="321" text-anchor="middle" class="d-on-wf">handing over work</text>
+          <text x="584" y="321" text-anchor="middle" class="d-on-mid">idle countdown</text>
+          <text x="686" y="321" text-anchor="middle" class="d-on-mid">holding it frozen</text>
+          <text x="978" y="321" text-anchor="middle" class="d-on-wf">handing over work</text>
+          <circle cx="1104" cy="317" r="6.5" class="d-wf-end"/>
+
+          <line x1="356" y1="328" x2="356" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="363" y="364" class="d-l">create, resume</text>
+          <line x1="494" y1="328" x2="494" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="487" y="364" text-anchor="end" class="d-l">work</text>
+          <line x1="540" y1="496" x2="540" y2="329" class="d-arrow" marker-end="url(#ah2)"/><text x="533" y="364" text-anchor="end" class="d-l">result</text>
+          <line x1="628" y1="328" x2="628" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="635" y="364" class="d-l">suspend</text>
+          <line x1="872" y1="328" x2="872" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="879" y="364" class="d-l">resume</text>
+          <line x1="990" y1="328" x2="990" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="983" y="364" text-anchor="end" class="d-l">work</text>
+          <line x1="1040" y1="496" x2="1040" y2="329" class="d-arrow" marker-end="url(#ah2)"/><text x="1033" y="364" text-anchor="end" class="d-l">result</text>
+          <line x1="1104" y1="328" x2="1104" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="1111" y="364" class="d-l">delete</text>
+
+          <!-- row 4: what the agent runtime does in response -->
+          <rect x="344" y="396" width="100" height="44" rx="6" class="d-chip-rt"/>
+          <text x="354" y="414" class="d-s">restores onto</text><text x="354" y="430" class="d-s">host A</text>
+          <rect x="580" y="396" width="94" height="44" rx="6" class="d-chip-rt"/>
+          <text x="590" y="414" class="d-s">saves memory,</text><text x="590" y="430" class="d-s">frees host A</text>
+          <rect x="860" y="396" width="92" height="44" rx="6" class="d-chip-rt"/>
+          <text x="870" y="414" class="d-s">restores onto</text><text x="870" y="430" class="d-s">host B</text>
+          <rect x="1092" y="396" width="104" height="44" rx="6" class="d-chip-rt"/>
+          <text x="1102" y="414" class="d-s">removes agent</text><text x="1102" y="430" class="d-s">and snapshot</text>
+
+          <rect x="466" y="409" width="56" height="18" rx="9" class="d-pill"/><text x="494" y="422" text-anchor="middle" class="d-m">router</text>
+          <rect x="962" y="409" width="56" height="18" rx="9" class="d-pill"/><text x="990" y="422" text-anchor="middle" class="d-m">router</text>
+          <text x="746" y="422" text-anchor="middle" class="d-p d-halo">nothing running</text>
+
+          <line x1="356" y1="440" x2="356" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="364" y="465" class="d-m">≈ 50 ms</text>
+          <line x1="628" y1="440" x2="628" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="636" y="465" class="d-m">≈ 130 ms</text>
+          <line x1="872" y1="440" x2="872" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="880" y="465" class="d-m">≈ 50 ms</text>
+          <line x1="1104" y1="440" x2="1104" y2="495" class="d-arrow" marker-end="url(#ah2)"/>
+
+          <!-- row 5: the agent's state -->
+          <rect x="370" y="496" width="270" height="38" rx="5" class="d-own"/>
+          <text x="505" y="519" text-anchor="middle" class="d-on-own">running on host A</text>
+          <rect x="640" y="496" width="244" height="38" rx="5" class="d-frozen"/>
+          <text x="693" y="519" text-anchor="middle" class="d-s c-own">frozen in storage</text>
+          <rect x="884" y="496" width="232" height="38" rx="5" class="d-own"/>
+          <text x="1000" y="519" text-anchor="middle" class="d-on-own">running on host B, memory intact</text>
+          <text x="1126" y="519" class="d-p">removed</text>
+
+          <!-- row 6: compute held -->
+          <path d="M370 624 L370 580 L640 580 L640 624 Z M884 624 L884 580 L1116 580 L1116 624 Z" class="d-comp-area"/>
+          <path d="M216 624 L370 624 L370 580 L640 580 L640 624 L884 624 L884 580 L1116 580 L1116 624 L1214 624" class="d-comp-line"/>
+          <text x="505" y="607" text-anchor="middle" class="d-s c-own">one slot</text>
+          <text x="1000" y="607" text-anchor="middle" class="d-s c-own">one slot</text>
+          <text x="746" y="602" text-anchor="middle" class="d-l d-halo">zero, for 17 hours</text>
+
+          <!-- time is compressed here -->
+          <polygon points="740,251 748,223 754,223 746,251" class="d-gap"/>
+          <line x1="740" y1="251" x2="748" y2="223" class="d-gapline"/><line x1="746" y1="251" x2="754" y2="223" class="d-gapline"/>
+          <polygon points="740,331 748,303 754,303 746,331" class="d-gap"/>
+          <line x1="740" y1="331" x2="748" y2="303" class="d-gapline"/><line x1="746" y1="331" x2="754" y2="303" class="d-gapline"/>
+          <polygon points="739,538 749,492 755,492 745,538" class="d-gap"/>
+          <line x1="739" y1="538" x2="749" y2="492" class="d-gapline"/><line x1="745" y1="538" x2="755" y2="492" class="d-gapline"/>
+          <polygon points="741,631 747,617 753,617 747,631" class="d-gap"/>
+          <line x1="741" y1="631" x2="747" y2="617" class="d-gapline"/><line x1="747" y1="631" x2="753" y2="617" class="d-gapline"/>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><span class="sw own"></span>The team's workflow and agent, active</li>
+        <li><span class="sw frozen"></span>The team's workflow waiting; the agent frozen</li>
+        <li><span class="sw wfsolid"></span>Agent lifecycle manager</li>
+        <li><span class="sw rt"></span>Agent runtime acting</li>
+      </ul>
+      <figcaption><b>Figure 2.</b> One refund request across a 17-hour wait. The team's workflow issues two asks and nothing else. The create, the wakes, the idle countdown, the freeze and the removal all come from the platform. The 17 hours is illustrative; in the test run the wait was about a minute. Wake and freeze times are medians of four measured cycles on the local build.</figcaption>
+    </figure>
+
+    <div class="cols">
+      <div>
+        <span class="num">A</span>
+        <h3>The team says what, the platform decides when</h3>
+        <p>The workflow asks for work and waits for a person. It contains no wake, freeze or delete. The platform knows the agent is idle because it is the one handing out the work.</p>
+      </div>
+      <div>
+        <span class="num">B</span>
+        <h3>The agent occupies a machine only while working</h3>
+        <p>About 50 ms to wake and about 130 ms to freeze. Between pieces of work it is a file in storage, and the host it used is free for another agent.</p>
+      </div>
+      <div>
+        <span class="num">C</span>
+        <h3>Memory comes back whole, on any host</h3>
+        <p>The second ask sends no order details. The agent woke from storage and issued the right refund from what it remembered of the first.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ RESPONSIBILITIES ============================ -->
+  <section id="responsibilities">
+    <div class="sec-head">
+      <span class="kicker">Responsibilities</span>
+      <h2>What the platform takes on, and what stays with the team</h2>
+      <p>The split is the same for every team, whichever workflow engine they use.</p>
+    </div>
+    <div class="status">
+      <div>
+        <h3><span class="dot plat"></span>The platform takes on</h3>
+        <ul>
+          <li><b>One API for any workflow engine.</b> Ask an agent for work, wait for the answer, release it. An engine needs nothing more than the ability to make a web request.</li>
+          <li><b>Waking and freezing.</b> An agent is woken when work arrives and frozen once it has been idle for a set time. Callers never request either.</li>
+          <li><b>Memory across a freeze.</b> A frozen agent comes back with everything it had in memory, on whichever host is free.</li>
+          <li><b>Clean-up.</b> When a workflow ends, whether it completes, fails or is cancelled, the agents it used are removed.</li>
+          <li><b>Durability.</b> Each agent's state and pending work are recorded, so a restart of the lifecycle manager loses nothing and a retried request does not repeat the work.</li>
+          <li><b>A check at deploy.</b> Every new agent version is started, frozen and woken before it is accepted. One that shares identity between copies, or loses its memory, is rejected.</li>
+          <li><b>Isolation.</b> Each agent runs in its own sandbox, and its outbound calls are blocked unless a rule allows them.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><span class="dot team"></span>The team keeps</h3>
+        <ul>
+          <li><b>The business process.</b> Its steps, their order and its waits, including waiting for a person, written as their own workflow.</li>
+          <li><b>The workflow engine.</b> Their choice, and theirs to run. Temporal has a ready-made connector; any other engine calls the same API.</li>
+          <li><b>The agent's logic.</b> What it does with a message, and what it chooses to remember.</li>
+          <li><b>The agent's packaging.</b> Any language or tool in a container, as long as it answers the platform's four web addresses. A Python library does that for them today, and a wrapper does the same for any command-line tool.</li>
+          <li><b>Its outside connections.</b> Which services the agent needs to reach. Access is closed by default and opened per agent.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+{{CODE}}
+
+  <footer>Timings from Jaeger traces of the runtime's control plane, local kind cluster, November 2026 · wake 45–55 ms, freeze to storage 104–138 ms, four cycles each.</footer>
+</div>

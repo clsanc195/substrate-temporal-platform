@@ -2,3 +2,5 @@ temporalio==1.37.0
 grpcio==1.85.4
 grpcio-tools==1.85.4
 httpx[http2]==0.29.0
+fastapi==0.165.0
+uvicorn==0.54.0

@@ -1,0 +1,1141 @@
+<title>Agent Platform Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap">
+<style>
+/* Layout: one measured column; each figure is a wide plate that scrolls sideways on small screens. */
+:root {
+  --bg: #F4F5F8;
+  --panel: #FFFFFF;
+  --sunken: #F7F8FA;
+  --card: #FFFFFF;
+  --ink: #141B27;
+  --ink-2: #4E5A6B;
+  --ink-3: #7A8696;
+  --line: #DDE1E8;
+  --line-strong: #BCC4D0;
+  --arrow: #2A3342;
+  /* workflow runtime */
+  --wf: #2D4BB3; --wf-tint: #EEF1FB; --wf-edge: #C5CFF0; --wf-mid: #BECAF2; --wf-solid: #2D4BB3; --wf-on: #FFFFFF;
+  /* agent runtime */
+  --rt: #0B6E6A; --rt-tint: #E9F4F3; --rt-edge: #BCDCD9;
+  /* foundation */
+  --k8: #586273; --k8-tint: #EDEFF3; --k8-edge: #D3D8E0;
+  /* brought by a solution team */
+  --own: #A9610A; --own-fill: #E9A63F; --own-tint: #FCF1DD; --own-on: #2A1902;
+  --mark: #E9EDF7;
+
+  --f-serif: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --f-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C1118; --panel: #121923; --sunken: #0F151E; --card: #182130;
+    --ink: #E9EDF3; --ink-2: #A9B4C3; --ink-3: #7F8B9C; --line: #243041; --line-strong: #3A4860; --arrow: #C7D0DC;
+    --wf: #9FB2FF; --wf-tint: #151E37; --wf-edge: #2B3B6D; --wf-mid: #33457F; --wf-solid: #7088EA; --wf-on: #0C1118;
+    --rt: #62D2C8; --rt-tint: #0F2628; --rt-edge: #1E4644;
+    --k8: #9BA7B9; --k8-tint: #161D28; --k8-edge: #2A3546;
+    --own: #F2B75C; --own-fill: #E9A63F; --own-tint: #2C2212; --own-on: #2A1902; --mark: #1C2638;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C1118; --panel: #121923; --sunken: #0F151E; --card: #182130;
+  --ink: #E9EDF3; --ink-2: #A9B4C3; --ink-3: #7F8B9C; --line: #243041; --line-strong: #3A4860; --arrow: #C7D0DC;
+  --wf: #9FB2FF; --wf-tint: #151E37; --wf-edge: #2B3B6D; --wf-mid: #33457F; --wf-solid: #7088EA; --wf-on: #0C1118;
+  --rt: #62D2C8; --rt-tint: #0F2628; --rt-edge: #1E4644;
+  --k8: #9BA7B9; --k8-tint: #161D28; --k8-edge: #2A3546;
+  --own: #F2B75C; --own-fill: #E9A63F; --own-tint: #2C2212; --own-on: #2A1902; --mark: #1C2638;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.6 var(--f-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-block: 56px 80px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 72px;
+}
+
+/* masthead */
+.mast { display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+h1 { font: 600 clamp(34px, 5vw, 52px)/1.08 var(--f-serif); letter-spacing: -.015em; margin: 0; text-wrap: balance; }
+.lede { font-size: 19px; line-height: 1.55; color: var(--ink-2); margin: 0; max-width: 62ch; }
+.lede b { color: var(--ink); font-weight: 600; }
+.stack { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 6px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); list-style: none; font: 400 13px/1.4 var(--f-mono); color: var(--ink-2); }
+.stack b { font-weight: 500; color: var(--ink); }
+
+/* sections */
+section { display: flex; flex-direction: column; gap: 22px; }
+.sec-head { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.kicker { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+h2 { font: 600 30px/1.15 var(--f-serif); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+.sec-head p { margin: 0; color: var(--ink-2); font-size: 17px; max-width: 66ch; }
+
+/* figure plate */
+figure { margin: 0; display: flex; flex-direction: column; gap: 14px; }
+.plate { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 22px 18px; overflow-x: auto; }
+.plate svg { display: block; width: 100%; min-width: 1040px; height: auto; }
+figcaption { font-size: 14.5px; color: var(--ink-2); max-width: 82ch; }
+figcaption b { color: var(--ink); font-weight: 600; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 9px; }
+.sw { width: 26px; height: 14px; border-radius: 4px; flex: none; border: 1px solid var(--line-strong); background: var(--card); }
+.sw.own { background: var(--own-fill); border-color: var(--own-fill); }
+.sw.frozen { background: var(--own-tint); border: 1px dashed var(--own); }
+.sw.planned { background: transparent; border: 1px dashed var(--line-strong); }
+.sw.wf { background: var(--wf-tint); border-color: var(--wf-edge); }
+.sw.rt { background: var(--rt-tint); border-color: var(--rt-edge); }
+
+/* below-figure grids */
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line-strong); }
+.cols > div { padding: 18px 26px 4px 0; min-width: 0; }
+.cols > div + div { padding-left: 26px; border-left: 1px solid var(--line); }
+.cols h3 { font: 600 16px/1.3 var(--f-sans); margin: 0 0 6px; }
+.cols p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+.cols .num { font: 500 12px/1 var(--f-mono); color: var(--ink-3); display: block; margin-bottom: 10px; letter-spacing: .06em; }
+
+.views { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 0; border-top: 1px solid var(--line-strong); }
+.views > div { padding: 18px 26px 0 0; min-width: 0; }
+.views > div + div { padding-left: 26px; border-left: 1px solid var(--line); }
+.views h3 { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 12px; }
+.views dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 24px; }
+.views dl.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .views dl.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.views dt { font-weight: 600; font-size: 15px; }
+.views dd { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
+
+.status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line-strong); }
+.status > div { padding: 20px 30px 0 0; min-width: 0; }
+.status > div + div { padding-left: 30px; border-left: 1px solid var(--line); }
+.status h3 { font: 600 17px/1.3 var(--f-sans); margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rt); flex: none; }
+.dot.open { background: transparent; border: 1.5px solid var(--ink-3); }
+.status ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.status li { font-size: 15px; color: var(--ink-2); padding-left: 18px; position: relative; }
+.status li::before { content: ""; position: absolute; left: 0; top: .72em; width: 8px; height: 1px; background: var(--ink-3); }
+.status li b { color: var(--ink); font-weight: 600; }
+
+footer { font: 400 12.5px/1.5 var(--f-mono); color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (max-width: 760px) {
+  .page { padding-block: 36px 56px; gap: 56px; }
+  .cols, .views, .status { grid-template-columns: minmax(0, 1fr); }
+  .cols > div + div, .views > div + div, .status > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); margin-top: 14px; }
+  .plate { padding: 14px; border-radius: 12px; }
+  .lede { font-size: 17px; }
+  h2 { font-size: 25px; }
+}
+
+/* ---------- diagram vocabulary (inline SVG is styled from here) ---------- */
+.d-h   { font: 600 13.5px var(--f-sans); fill: var(--ink); }
+.d-p   { font: 400 12px var(--f-sans); fill: var(--ink-2); }
+.d-l   { font: 500 11.5px var(--f-sans); fill: var(--ink); }
+.d-s   { font: 400 11.5px var(--f-sans); fill: var(--ink); }
+.d-m   { font: 400 10.5px var(--f-mono); fill: var(--ink-3); }
+.d-cap { font: 600 10.5px var(--f-sans); letter-spacing: .11em; }
+.d-prod{ font: 500 12px var(--f-sans); }
+.c-wf { fill: var(--wf); } .c-rt { fill: var(--rt); } .c-k8 { fill: var(--k8); } .c-own { fill: var(--own); } .c-mute { fill: var(--ink-3); }
+.d-on-wf  { font: 500 10.5px var(--f-sans); fill: var(--wf-on); letter-spacing: .02em; }
+.d-on-mid { font: 500 10.5px var(--f-sans); fill: var(--ink); letter-spacing: .02em; }
+.d-on-own { font: 600 11.5px var(--f-sans); fill: var(--own-on); }
+.d-halo { paint-order: stroke; stroke: var(--panel); stroke-width: 6px; stroke-linejoin: round; }
+
+.d-cluster { fill: var(--sunken); stroke: var(--line-strong); }
+.d-band-wf { fill: var(--wf-tint); stroke: var(--wf-edge); }
+.d-band-rt { fill: var(--rt-tint); stroke: var(--rt-edge); }
+.d-band-k8 { fill: var(--k8-tint); stroke: var(--k8-edge); }
+.d-card    { fill: var(--card); stroke: var(--line-strong); }
+.d-sub     { fill: var(--sunken); stroke: var(--line); }
+.d-chip    { fill: var(--sunken); stroke: var(--line); }
+.d-chip-wf { fill: var(--wf-tint); stroke: var(--wf-edge); }
+.d-chip-rt { fill: var(--rt-tint); stroke: var(--rt-edge); }
+.d-slot    { fill: none; stroke: var(--line-strong); stroke-dasharray: 4 4; }
+.d-ext     { fill: none; stroke: var(--line-strong); stroke-dasharray: 5 4; }
+.d-own     { fill: var(--own-fill); }
+.d-own-tint{ fill: var(--own-tint); stroke: var(--own); }
+.d-frozen  { fill: var(--own-tint); stroke: var(--own); stroke-dasharray: 4 3; }
+.d-new     { fill: none; stroke: var(--own); stroke-dasharray: 2 3; }
+.d-arrow   { fill: none; stroke: var(--arrow); stroke-width: 1.4; }
+.d-dash    { stroke-dasharray: 5 4; }
+.d-head    { fill: var(--arrow); }
+.d-rule    { stroke: var(--line); stroke-width: 1; }
+.d-rule-2  { stroke: var(--line-strong); stroke-width: 1; }
+.d-break   { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 5; }
+.d-gap     { fill: var(--panel); }
+.d-gapline { stroke: var(--ink-3); stroke-width: 1.2; }
+.d-wf-solid{ fill: var(--wf-solid); }
+.d-wf-mid  { fill: var(--wf-mid); }
+.d-wf-wait { fill: var(--wf-tint); stroke: var(--wf-edge); stroke-dasharray: 4 3; }
+.d-wf-end  { fill: var(--panel); stroke: var(--wf-solid); stroke-width: 2; }
+.d-pill    { fill: var(--panel); stroke: var(--line-strong); }
+.d-comp-area { fill: var(--own-tint); }
+.d-comp-line { fill: none; stroke: var(--own); stroke-width: 1.8; stroke-linejoin: round; }
+
+/* ---------- code section ---------- */
+.tablewrap { overflow-x: auto; border-top: 1px solid var(--line-strong); }
+table.split { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14.5px; }
+table.split th { text-align: left; font: 500 11.5px/1.3 var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); padding: 14px 18px 10px 0; }
+table.split td { padding: 12px 18px 12px 0; border-top: 1px solid var(--line); color: var(--ink-2); vertical-align: middle; }
+table.split code { font: 500 13px var(--f-mono); color: var(--ink); white-space: nowrap; }
+table.split td.yes { color: var(--ink); font-weight: 600; }
+table.split td.no { color: var(--ink-3); }
+.own-tag { display: inline-block; font: 500 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 9px; border-radius: 5px; border: 1px solid; white-space: nowrap; }
+.t-own { color: var(--own); background: var(--own-tint); border-color: var(--own); }
+.t-wf { color: var(--wf); background: var(--wf-tint); border-color: var(--wf-edge); }
+.t-rt { color: var(--rt); background: var(--rt-tint); border-color: var(--rt-edge); }
+
+.codecard { display: grid; grid-template-columns: 272px minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.codecard .rail { padding: 22px 22px 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; border-right: 1px solid var(--line); border-top: 3px solid var(--accent); min-width: 0; }
+.codecard.c-agent { --accent: var(--own-fill); } .codecard.c-wf { --accent: var(--wf-solid); } .codecard.c-rt { --accent: var(--rt); }
+.codecard h3 { font: 600 22px/1.2 var(--f-serif); margin: 2px 0 0; }
+.codecard .path { font: 400 11.5px/1.5 var(--f-mono); color: var(--ink-3); margin: 0; overflow-wrap: anywhere; }
+.codecard ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.codecard li { font-size: 14px; line-height: 1.5; color: var(--ink-2); padding-left: 16px; position: relative; }
+.codecard li::before { content: ""; position: absolute; left: 0; top: .7em; width: 7px; height: 1px; background: var(--ink-3); }
+.code { overflow-x: auto; background: var(--sunken); border-top: 3px solid var(--accent); min-width: 0; padding: 16px 0; }
+.code:focus-visible { outline: 2px solid var(--wf); outline-offset: -2px; }
+.codeinner { min-width: max-content; font: 400 12.5px/1.62 var(--f-mono); color: var(--ink); }
+.row { display: flex; padding-right: 22px; }
+.row .ln { flex: none; width: 52px; padding-right: 16px; text-align: right; color: var(--ink-3); opacity: .7; user-select: none; }
+.row .lc { white-space: pre; }
+.row.hl { background: var(--mark); box-shadow: inset 3px 0 0 var(--accent); }
+.row.gap .ln { opacity: 1; }
+.tk-c { color: var(--ink-3); font-style: italic; }
+.tk-k { color: var(--wf); }
+.tk-s { color: var(--rt); }
+.tk-d { color: var(--own); }
+.boundary { margin: -4px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; font-size: 14px; color: var(--ink-2); text-align: center; }
+.boundary code { font: 500 12.5px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+@media (max-width: 860px) {
+  .codecard { grid-template-columns: minmax(0, 1fr); }
+  .codecard .rail { border-right: 0; }
+  .code { border-top: 1px solid var(--line); }
+}
+
+/* ---------- reorg additions ---------- */
+.d-teambox { fill: none; stroke: var(--own); stroke-dasharray: 2 4; }
+.d-team-end { fill: var(--panel); stroke: var(--own-fill); stroke-width: 2; }
+.c-ink { fill: var(--ink); }
+.sw.team { background: var(--own-tint); border-color: var(--own); }
+.sw.wfsolid { background: var(--wf-solid); border-color: var(--wf-solid); }
+.sec-head em { font-style: normal; font-weight: 600; color: var(--ink); }
+.codecard li code { font: 500 12.5px var(--f-mono); color: var(--ink); }
+
+/* ---------- code section, second pass ---------- */
+.tally { margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line); }
+.tally > div { padding: 20px 22px 18px 0; min-width: 0; }
+.tally > div + div { padding-left: 22px; border-left: 1px solid var(--line); }
+.tally dt { font: 600 44px/1 var(--f-serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tally dd { margin: 10px 0 0; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+.tally .zero dt { color: var(--own); }
+.row.tag .lc { font: 500 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); padding: 12px 0 6px; white-space: nowrap; }
+.row.tag:first-child .lc { padding-top: 2px; }
+@media (max-width: 860px) {
+  .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tally > div { border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid var(--line); }
+}
+
+/* dots for the responsibilities section */
+.dot.plat { background: var(--wf-solid); }
+.dot.team { background: var(--own-fill); }
+
+/* to-be-defined marks */
+.d-tbd { fill: var(--wf-tint); stroke: var(--wf); stroke-dasharray: 4 3; }
+.sw.tbd { background: var(--wf-tint); border: 1px dashed var(--wf); }
+
+/* explainer under the agent panel */
+.explain { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
+.explain h3 { font: 600 18px/1.3 var(--f-sans); margin: 0; }
+.explain p { margin: 0; font-size: 15px; color: var(--ink-2); max-width: 86ch; }
+.explain p code, .explain td code { font: 500 13px var(--f-mono); color: var(--ink); }
+
+/* agent web api reference */
+.apidoc { display: flex; flex-direction: column; gap: 14px; }
+.apidoc-head { display: flex; flex-direction: column; gap: 8px; max-width: 760px; padding-top: 6px; }
+.apidoc-head h3 { font: 600 22px/1.2 var(--f-serif); margin: 0; }
+.apidoc-head p, .apidoc-foot { margin: 0; font-size: 15px; color: var(--ink-2); }
+.endpoint { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.endpoint.team { border-color: var(--own); }
+.endpoint header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.endpoint header > code { font: 500 15px var(--f-mono); color: var(--ink); }
+.verb { font: 500 11px/1 var(--f-mono); letter-spacing: .06em; padding: 5px 8px; border-radius: 5px; color: var(--rt); background: var(--rt-tint); border: 1px solid var(--rt-edge); }
+.verb.post { color: var(--wf); background: var(--wf-tint); border-color: var(--wf-edge); }
+.what { font-size: 15px; color: var(--ink-2); }
+.runs { margin-left: auto; font: 500 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.runs.yes { color: var(--own); }
+.io { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.io > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.io h4 { margin: 0; font: 500 11px/1 var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.io pre { margin: 0; flex: 1; background: var(--sunken); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: 400 12.5px/1.6 var(--f-mono); color: var(--ink); overflow-x: auto; }
+.endpoint .note { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); max-width: 92ch; }
+.endpoint .note code { font: 500 12.5px var(--f-mono); color: var(--ink); }
+@media (max-width: 860px) { .io { grid-template-columns: minmax(0, 1fr); } .runs { margin-left: 0; } }
+
+/* agent web api cards */
+.apicard { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.apicard.team { border-color: var(--own); }
+.ep-doc { padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.ep-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ep-line code { font: 500 18px/1.2 var(--f-mono); color: var(--ink); overflow-wrap: anywhere; }
+.ep-what { margin: 0; font: 600 16px/1.35 var(--f-sans); color: var(--ink); }
+.ep-note { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.ep-note code { font: 500 12.5px var(--f-mono); color: var(--ink); }
+.ep-runs { margin-top: auto; padding-top: 8px; font: 500 11px/1 var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.ep-runs.yes { color: var(--own); }
+.ep-io { background: var(--sunken); border-left: 1px solid var(--line); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.jbox { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); min-width: 0; }
+.jhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); font: 500 11px/1 var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.jhead .ok { color: var(--rt); background: var(--rt-tint); border: 1px solid var(--rt-edge); border-radius: 999px; padding: 4px 9px; letter-spacing: .04em; }
+.jbox pre { margin: 0; padding: 14px 16px; font: 400 13px/1.65 var(--f-mono); color: var(--ink-3); overflow-x: auto; tab-size: 2; }
+.j-k { color: var(--wf); }
+.j-s { color: var(--rt); }
+.j-n, .j-l { color: var(--own); }
+@media (max-width: 860px) {
+  .apicard { grid-template-columns: minmax(0, 1fr); }
+  .ep-io { border-left: 0; border-top: 1px solid var(--line); }
+}
+
+/* how the api is inherited */
+.inherit { margin: 2px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.inherit li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 15px; color: var(--ink-2); }
+.inherit code { flex: none; min-width: 172px; font: 500 13px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 9px; }
+.inherit span { flex: 1; min-width: 220px; }
+
+/* the api reference is folded by default so it does not lengthen the page */
+.apifold { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+.apifold > summary { list-style: none; cursor: pointer; padding: 18px 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; border-radius: 16px; }
+.apifold > summary::-webkit-details-marker { display: none; }
+.apifold > summary:hover { background: var(--sunken); }
+.apifold > summary:focus-visible { outline: 2px solid var(--wf); outline-offset: 2px; }
+.fold-title { font: 600 20px/1.2 var(--f-serif); color: var(--ink); }
+.fold-hint { font-size: 14.5px; color: var(--ink-2); }
+.fold-chips { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; order: 3; }
+.fold-chips code { font: 500 12px var(--f-mono); color: var(--ink); background: var(--sunken); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.fold-toggle { margin-left: auto; font: 500 12px/1 var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--wf); border: 1px solid var(--wf-edge); background: var(--wf-tint); border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
+.fold-toggle::after { content: "Show the reference"; }
+.apifold[open] .fold-toggle::after { content: "Hide"; }
+.apifold[open] > summary { border-bottom: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+.apifold > .apidoc { padding: 20px 22px 22px; }
+.apifold .apidoc-head { padding-top: 0; }
+</style>
+
+<div class="page">
+
+  <header class="mast">
+    <span class="eyebrow">Proof of concept · November 2026</span>
+    <h1>Agent platform</h1>
+    <p class="lede">A team brings an agent and a business workflow. The platform wakes the agent when there is work, freezes it when there is none, and brings it back with its memory intact. <b>No team writes any of that.</b></p>
+    <ul class="stack">
+      <li><b>Agent lifecycle manager</b> · the platform's one API</li>
+      <li><b>Agent Substrate</b> 1.0 · agent runtime</li>
+      <li><b>Kubernetes</b> 1.37 · foundation</li>
+      <li>Any workflow engine on the team's side</li>
+      <li>Running on one laptop today</li>
+    </ul>
+  </header>
+
+  <!-- ============================ FIGURE 1 ============================ -->
+  <section id="architecture">
+    <div class="sec-head">
+      <span class="kicker">Architecture</span>
+      <h2>The team's side, the platform's side, and one API between them</h2>
+      <p>A team's workflow asks an agent to do something. The agent lifecycle manager takes it from there: it creates the agent, wakes it, hands over the work, and freezes it again once it goes quiet. The workflow engine is the team's choice and sits outside the platform.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <svg viewBox="0 0 1334 850" role="img" aria-label="Architecture. On the left, a solution team owns a business workflow running on a workflow engine of their choice, and an agent packaged as a container. The workflow calls the platform's agent lifecycle manager to ask an agent for work and to release it; the agent is deployed through it too. Both calls will pass an authentication check that is still to be defined. Inside the platform, the agent lifecycle manager contains a work API, a deploy API with a freeze test, and lifecycle logic backed by durable records in a private Temporal. The agent lifecycle manager sends create, resume, suspend and delete commands to Agent Substrate's control plane and sends work to the agent through Substrate's router. Substrate places, freezes and restores agents on warm sandbox hosts and saves frozen agents to a snapshot store. Outbound calls leave through an egress gateway that blocks everything not allowed. All of it runs on Kubernetes.">
+          <defs>
+            <marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- the solution team -->
+          <rect x="16" y="30" width="220" height="438" rx="16" class="d-teambox"/>
+          <text x="34" y="55" class="d-cap c-own">SOLUTION TEAM</text>
+
+          <rect x="32" y="106" width="188" height="96" rx="8" class="d-own-tint"/>
+          <text x="46" y="131" class="d-h">Business workflow</text>
+          <text x="46" y="152" class="d-p">Their process, using the SDK:</text>
+          <rect x="44" y="164" width="164" height="28" rx="6" class="d-chip"/>
+          <text x="56" y="182" class="d-m c-ink">agent(…).ask(…)</text>
+
+          <rect x="32" y="220" width="188" height="96" rx="8" class="d-own-tint"/>
+          <text x="46" y="245" class="d-h">Agent</text>
+          <text x="46" y="266" class="d-p">Any code. Optional library:</text>
+          <rect x="44" y="278" width="164" height="28" rx="6" class="d-chip"/>
+          <text x="56" y="296" class="d-m c-ink">@agent.on_message</text>
+
+          <rect x="32" y="352" width="188" height="100" rx="8" class="d-ext"/>
+          <text x="46" y="377" class="d-h">Workflow engine</text>
+          <text x="46" y="398" class="d-p">Temporal, Camunda, jBPM</text>
+          <text x="46" y="414" class="d-p">or another. Their choice,</text>
+          <text x="46" y="430" class="d-p">outside the platform.</text>
+
+          <g transform="translate(94 0)">
+            <!-- the platform -->
+            <rect x="236" y="30" width="760" height="802" rx="16" class="d-cluster"/>
+            <text x="254" y="55" class="d-cap c-k8">THE PLATFORM</text>
+
+            <!-- band: agent lifecycle manager -->
+            <rect x="252" y="68" width="728" height="262" rx="11" class="d-band-wf"/>
+            <text x="268" y="92" class="d-cap c-wf">AGENT LIFECYCLE MANAGER</text>
+
+            <!-- the door: authentication, not designed yet -->
+            <rect x="268" y="106" width="70" height="210" rx="8" class="d-tbd"/>
+            <text x="303" y="197" text-anchor="middle" class="d-h">Auth</text>
+            <text x="303" y="216" text-anchor="middle" class="d-p">who is</text>
+            <text x="303" y="232" text-anchor="middle" class="d-p">calling?</text>
+            <rect x="282" y="284" width="42" height="18" rx="9" class="d-pill"/>
+            <text x="303" y="297" text-anchor="middle" class="d-m c-wf">TBD</text>
+
+            <rect x="352" y="106" width="612" height="210" rx="8" class="d-card"/>
+            <text x="368" y="132" class="d-h">Decides when each agent wakes, sleeps and is removed</text>
+            <text x="948" y="132" text-anchor="end" class="d-m">Python</text>
+
+            <rect x="368" y="146" width="182" height="58" rx="6" class="d-chip-wf"/>
+            <text x="382" y="169" class="d-l">Work API</text>
+            <text x="382" y="189" class="d-p">ask, wait, release</text>
+            <rect x="567" y="146" width="182" height="58" rx="6" class="d-chip-wf"/>
+            <text x="581" y="169" class="d-l">Deploy API</text>
+            <text x="581" y="189" class="d-p">new version, freeze test</text>
+            <rect x="766" y="146" width="182" height="58" rx="6" class="d-chip-wf"/>
+            <text x="780" y="169" class="d-l">Lifecycle logic</text>
+            <text x="780" y="189" class="d-p">wake, countdown, freeze</text>
+
+            <text x="368" y="238" class="d-p">Callers never ask for a wake or a freeze. The manager</text>
+            <text x="368" y="255" class="d-p">decides, from the work it has handed out. It is the only</text>
+            <text x="368" y="272" class="d-p">component with credentials for the agent runtime.</text>
+
+            <line x1="857" y1="204" x2="857" y2="228" class="d-arrow" marker-start="url(#ah1)" marker-end="url(#ah1)"/>
+            <rect x="766" y="228" width="182" height="72" rx="6" class="d-chip"/>
+            <text x="780" y="251" class="d-l">Lifecycle records</text>
+            <text x="780" y="270" class="d-p">one record per agent</text>
+            <text x="780" y="288" class="d-m">a private Temporal</text>
+
+            <!-- crossing: agent lifecycle manager to agent runtime -->
+            <line x1="433" y1="316" x2="433" y2="416" class="d-arrow" marker-end="url(#ah1)"/>
+            <text x="445" y="350" class="d-l">create · resume · suspend · delete</text>
+            <text x="445" y="366" class="d-m">gRPC · service token</text>
+            <line x1="720" y1="316" x2="720" y2="416" class="d-arrow" marker-end="url(#ah1)"/>
+            <text x="732" y="350" class="d-l">work for the agent</text>
+            <text x="732" y="366" class="d-m">HTTPS · mutual TLS</text>
+
+            <g transform="translate(0 80)">
+              <!-- band: agent runtime -->
+              <rect x="252" y="292" width="728" height="364" rx="11" class="d-band-rt"/>
+              <text x="268" y="316" class="d-cap c-rt">AGENT RUNTIME</text>
+              <text x="964" y="316" text-anchor="end" class="d-prod c-rt">Agent Substrate</text>
+
+              <rect x="268" y="336" width="230" height="88" rx="8" class="d-card"/>
+              <text x="284" y="362" class="d-h">Control plane</text>
+              <text x="284" y="384" class="d-p">Register of every agent.</text>
+              <text x="284" y="401" class="d-p">Places, freezes, restores.</text>
+
+              <rect x="618" y="336" width="346" height="88" rx="8" class="d-card"/>
+              <text x="634" y="362" class="d-h">Router</text>
+              <text x="634" y="384" class="d-p">Delivers each request to the right agent,</text>
+              <text x="634" y="401" class="d-p">waking it first if it is asleep.</text>
+
+              <rect x="268" y="468" width="230" height="164" rx="8" class="d-card"/>
+              <text x="284" y="494" class="d-h">Snapshot store</text>
+              <text x="284" y="515" class="d-p">Sleeping agents, saved whole.</text>
+              <rect x="284" y="534" width="58" height="50" rx="6" class="d-frozen"/>
+              <rect x="350" y="534" width="58" height="50" rx="6" class="d-frozen"/>
+              <rect x="416" y="534" width="58" height="50" rx="6" class="d-frozen"/>
+              <text x="313" y="563" text-anchor="middle" class="d-s c-own">agent</text>
+              <text x="379" y="563" text-anchor="middle" class="d-s c-own">agent</text>
+              <text x="445" y="563" text-anchor="middle" class="d-s c-own">agent</text>
+              <text x="284" y="612" class="d-m">memory + files · no compute</text>
+
+              <rect x="618" y="468" width="188" height="164" rx="8" class="d-card"/>
+              <text x="634" y="494" class="d-h">Warm sandbox hosts</text>
+              <rect x="628" y="508" width="82" height="112" rx="6" class="d-sub"/>
+              <text x="669" y="526" text-anchor="middle" class="d-m">host A</text>
+              <rect x="635" y="536" width="68" height="74" rx="6" class="d-own"/>
+              <text x="669" y="570" text-anchor="middle" class="d-on-own">Agent</text>
+              <text x="669" y="587" text-anchor="middle" class="d-on-own" style="font-weight:400">running</text>
+              <rect x="714" y="508" width="82" height="112" rx="6" class="d-sub"/>
+              <text x="755" y="526" text-anchor="middle" class="d-m">host B</text>
+              <rect x="721" y="536" width="68" height="74" rx="6" class="d-slot"/>
+              <text x="755" y="578" text-anchor="middle" class="d-p">free</text>
+
+              <rect x="878" y="468" width="86" height="164" rx="8" class="d-card"/>
+              <text x="890" y="494" class="d-h">Egress</text>
+              <text x="890" y="511" class="d-h">gateway</text>
+              <text x="890" y="538" class="d-p">Outbound</text>
+              <text x="890" y="554" class="d-p">calls are</text>
+              <text x="890" y="570" class="d-p">blocked</text>
+              <text x="890" y="586" class="d-p">unless</text>
+              <text x="890" y="602" class="d-p">allowed.</text>
+
+              <polyline points="498,392 558,392 558,520 618,520" class="d-arrow" marker-end="url(#ah1)"/>
+              <text x="568" y="450" class="d-l">places, freezes, restores</text>
+              <line x1="752" y1="424" x2="752" y2="468" class="d-arrow" marker-end="url(#ah1)"/>
+              <text x="762" y="450" class="d-l">delivers</text>
+              <line x1="498" y1="580" x2="618" y2="580" class="d-arrow" marker-start="url(#ah1)" marker-end="url(#ah1)"/>
+              <text x="558" y="571" text-anchor="middle" class="d-l">save · load</text>
+              <line x1="806" y1="550" x2="878" y2="550" class="d-arrow" marker-end="url(#ah1)"/>
+              <text x="842" y="541" text-anchor="middle" class="d-l">outbound</text>
+
+              <!-- band: foundation -->
+              <rect x="252" y="674" width="728" height="62" rx="11" class="d-band-k8"/>
+              <text x="268" y="698" class="d-cap c-k8">FOUNDATION</text>
+              <text x="964" y="698" text-anchor="end" class="d-prod c-k8">Kubernetes</text>
+              <text x="268" y="721" class="d-p">Compute nodes</text>
+              <text x="420" y="721" class="d-p">Workload identity and certificates</text>
+              <text x="690" y="721" class="d-p">Network rules</text>
+              <text x="830" y="721" class="d-p">Storage</text>
+
+              <!-- outside, right -->
+              <rect x="1088" y="500" width="136" height="100" rx="8" class="d-ext"/>
+              <text x="1102" y="526" class="d-h">Outside services</text>
+              <text x="1102" y="547" class="d-p">Model providers,</text>
+              <text x="1102" y="563" class="d-p">business systems</text>
+              <text x="1102" y="586" class="d-m">not connected yet</text>
+              <line x1="964" y1="550" x2="1088" y2="550" class="d-arrow d-dash" marker-end="url(#ah1)"/>
+              <text x="1042" y="541" text-anchor="middle" class="d-l">if allowed</text>
+            </g>
+          </g>
+
+          <!-- team to platform: drawn last so nothing covers them -->
+          <line x1="220" y1="154" x2="446" y2="154" class="d-arrow" marker-end="url(#ah1)"/>
+          <text x="283" y="146" text-anchor="middle" class="d-l">ask · release</text>
+          <line x1="220" y1="268" x2="446" y2="268" class="d-arrow" marker-end="url(#ah1)"/>
+          <text x="283" y="260" text-anchor="middle" class="d-l">deploy</text>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><span class="sw team"></span>Written and run by a solution team</li>
+        <li><span class="sw own"></span>The team's agent, running on the platform</li>
+        <li><span class="sw frozen"></span>The team's agent, frozen in storage</li>
+        <li><span class="sw"></span>Provided by the platform</li>
+        <li><span class="sw planned"></span>Outside the platform, or not connected yet</li>
+        <li><span class="sw tbd"></span>To be defined</li>
+      </ul>
+      <figcaption><b>Figure 1.</b> Components and the paths between them. A team's side holds no credentials for the agent runtime and never names it. Everything that happens to an agent is decided by the agent lifecycle manager and carried out by the runtime's control plane. The authentication check at the manager's door is still to be defined; today it accepts any caller inside the cluster.</figcaption>
+    </figure>
+
+    <div class="views">
+      <div>
+        <h3>For solution teams</h3>
+        <dl>
+          <div><dt>Their own engine's UI</dt><dd>Their business workflows, step by step. In the example, the team's Temporal.</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3>For platform operators</h3>
+        <dl class="four">
+          <div><dt>Agent lifecycle manager</dt><dd>The API, and the list of agents with their state.</dd></div>
+          <div><dt>Lifecycle records</dt><dd>Every wake, countdown and freeze, per agent.</dd></div>
+          <div><dt>Headlamp</dt><dd>The cluster: every pod and its logs.</dd></div>
+          <div><dt>Jaeger, Prometheus, router status</dt><dd>Inside the runtime: one operation, trends, requests.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FIGURE 2 ============================ -->
+  <section id="lifecycle">
+    <div class="sec-head">
+      <span class="kicker">Lifecycle</span>
+      <h2>One piece of work, end to end</h2>
+      <p>The example that runs today: a refund request that needs a manager's sign-off. Read left to right. Each row is one system. The team's workflow only ever says <em>ask</em>; the rows beneath it show what the platform does on its own as a result.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <svg viewBox="0 0 1240 662" role="img" aria-label="Lifecycle of one refund request in six phases. One: a request starts the team's workflow. Two: the workflow asks the agent to review the case; the agent lifecycle manager creates the agent and wakes it, the runtime restores it onto host A in about 50 milliseconds, the work is delivered through the router, and the answer flows back up to the workflow. Three: the agent lifecycle manager runs a 30 second idle countdown and then freezes the agent; the runtime saves its memory in about 130 milliseconds and frees the host. Four: the workflow waits 17 hours for sign-off while nothing runs and no compute is held. Five: the manager approves, the workflow asks again, the platform wakes the agent onto host B with its memory intact, and the refund is issued. Six: the workflow completes, its agent is released, and the platform removes it.">
+          <defs>
+            <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- guides -->
+          <line x1="206" y1="20" x2="206" y2="650" class="d-rule-2"/>
+          <line x1="316" y1="20" x2="316" y2="650" class="d-rule"/>
+          <line x1="556" y1="20" x2="556" y2="650" class="d-rule"/>
+          <line x1="676" y1="20" x2="676" y2="650" class="d-rule"/>
+          <line x1="816" y1="20" x2="816" y2="650" class="d-rule"/>
+          <line x1="1056" y1="20" x2="1056" y2="650" class="d-rule"/>
+          <line x1="16" y1="88" x2="1224" y2="88" class="d-rule-2"/>
+          <line x1="16" y1="190" x2="1224" y2="190" class="d-rule"/>
+          <line x1="16" y1="290" x2="1224" y2="290" class="d-rule"/>
+          <line x1="16" y1="382" x2="1224" y2="382" class="d-rule"/>
+          <line x1="16" y1="478" x2="1224" y2="478" class="d-rule"/>
+          <line x1="16" y1="556" x2="1224" y2="556" class="d-rule"/>
+          <line x1="746" y1="96" x2="746" y2="650" class="d-break"/>
+
+          <!-- phase headers -->
+          <text x="216" y="38" class="d-m">01</text><text x="216" y="57" class="d-h">Request</text><text x="216" y="75" class="d-m">Mon 16:02</text>
+          <text x="326" y="38" class="d-m">02</text><text x="326" y="57" class="d-h">Agent investigates</text><text x="326" y="75" class="d-m">a few seconds of work</text>
+          <text x="566" y="38" class="d-m">03</text><text x="566" y="57" class="d-h">Goes quiet</text><text x="566" y="75" class="d-m">30 s idle window</text>
+          <text x="686" y="38" class="d-m">04</text><text x="686" y="57" class="d-h">Waits for sign-off</text><text x="686" y="75" class="d-m">17 hours</text>
+          <text x="826" y="38" class="d-m">05</text><text x="826" y="57" class="d-h">Finishes the job</text><text x="826" y="75" class="d-m">Tue 09:14</text>
+          <text x="1066" y="38" class="d-m">06</text><text x="1066" y="57" class="d-h">Closes</text><text x="1066" y="75" class="d-m">seconds later</text>
+
+          <!-- row labels -->
+          <text x="16" y="130" class="d-h">The business</text><text x="16" y="148" class="d-p">people and systems</text>
+          <text x="16" y="228" class="d-h c-own">Team's workflow</text><text x="16" y="246" class="d-p">their engine, their steps</text>
+          <text x="16" y="324" class="d-h c-wf">Agent lifecycle manager</text><text x="16" y="342" class="d-p">decides wake and freeze</text>
+          <text x="16" y="420" class="d-h c-rt">Agent runtime</text><text x="16" y="438" class="d-p">Agent Substrate</text>
+          <text x="16" y="512" class="d-h c-own">The agent</text><text x="16" y="530" class="d-p">one per workflow</text>
+          <text x="16" y="596" class="d-h">Compute in use</text><text x="16" y="614" class="d-p">sandbox host slots held</text>
+
+          <!-- row 1: business events -->
+          <rect x="216" y="124" width="92" height="46" rx="7" class="d-card"/>
+          <text x="226" y="143" class="d-s">Refund</text><text x="226" y="159" class="d-s">request</text>
+          <rect x="424" y="108" width="126" height="62" rx="7" class="d-card"/>
+          <text x="435" y="127" class="d-s">Agent recommends</text><text x="435" y="143" class="d-s">a $480 refund;</text><text x="435" y="159" class="d-s">needs sign-off</text>
+          <rect x="824" y="124" width="104" height="46" rx="7" class="d-card"/>
+          <text x="836" y="143" class="d-s">Manager</text><text x="836" y="159" class="d-s">approves</text>
+          <rect x="942" y="124" width="108" height="46" rx="7" class="d-card"/>
+          <text x="953" y="143" class="d-s">Refund issued,</text><text x="953" y="159" class="d-s">customer told</text>
+
+          <line x1="232" y1="170" x2="232" y2="225" class="d-arrow" marker-end="url(#ah2)"/><text x="239" y="202" class="d-l">start</text>
+          <line x1="540" y1="226" x2="540" y2="171" class="d-arrow" marker-end="url(#ah2)"/><text x="533" y="202" text-anchor="end" class="d-l">outcome</text>
+          <line x1="834" y1="170" x2="834" y2="225" class="d-arrow" marker-end="url(#ah2)"/><text x="841" y="202" class="d-l">approval</text>
+          <line x1="1040" y1="226" x2="1040" y2="171" class="d-arrow" marker-end="url(#ah2)"/><text x="1033" y="202" text-anchor="end" class="d-l">outcome</text>
+
+          <!-- row 2: the team's workflow -->
+          <rect x="232" y="226" width="852" height="22" rx="5" class="d-own"/>
+          <rect x="540" y="226" width="294" height="22" class="d-gap"/>
+          <rect x="540" y="226.5" width="294" height="21" class="d-frozen"/>
+          <text x="386" y="241" text-anchor="middle" class="d-on-own">under review</text>
+          <text x="640" y="241" text-anchor="middle" class="d-s c-own">waiting for sign-off</text>
+          <text x="959" y="241" text-anchor="middle" class="d-on-own">issuing the refund</text>
+          <circle cx="1084" cy="237" r="6.5" class="d-team-end"/>
+          <text x="1097" y="241" class="d-l">complete</text>
+
+          <line x1="334" y1="248" x2="334" y2="305" class="d-arrow" marker-end="url(#ah2)"/><text x="341" y="281" class="d-l">ask</text>
+          <line x1="540" y1="306" x2="540" y2="249" class="d-arrow" marker-end="url(#ah2)"/><text x="533" y="281" text-anchor="end" class="d-l">answer</text>
+          <line x1="852" y1="248" x2="852" y2="305" class="d-arrow" marker-end="url(#ah2)"/><text x="859" y="281" class="d-l">ask</text>
+          <line x1="1040" y1="306" x2="1040" y2="249" class="d-arrow" marker-end="url(#ah2)"/><text x="1033" y="281" text-anchor="end" class="d-l">answer</text>
+          <line x1="1084" y1="248" x2="1084" y2="305" class="d-arrow" marker-end="url(#ah2)"/><text x="1091" y="281" class="d-l">release</text>
+
+          <!-- row 3: the lifecycle manager's record for this agent -->
+          <rect x="334" y="306" width="770" height="22" rx="5" class="d-wf-solid"/>
+          <rect x="540" y="306" width="88" height="22" class="d-wf-mid"/>
+          <rect x="628" y="306" width="224" height="22" class="d-gap"/>
+          <rect x="628" y="306.5" width="224" height="21" class="d-wf-wait"/>
+          <text x="437" y="321" text-anchor="middle" class="d-on-wf">handing over work</text>
+          <text x="584" y="321" text-anchor="middle" class="d-on-mid">idle countdown</text>
+          <text x="686" y="321" text-anchor="middle" class="d-on-mid">holding it frozen</text>
+          <text x="978" y="321" text-anchor="middle" class="d-on-wf">handing over work</text>
+          <circle cx="1104" cy="317" r="6.5" class="d-wf-end"/>
+
+          <line x1="356" y1="328" x2="356" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="363" y="364" class="d-l">create, resume</text>
+          <line x1="494" y1="328" x2="494" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="487" y="364" text-anchor="end" class="d-l">work</text>
+          <line x1="540" y1="496" x2="540" y2="329" class="d-arrow" marker-end="url(#ah2)"/><text x="533" y="364" text-anchor="end" class="d-l">result</text>
+          <line x1="628" y1="328" x2="628" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="635" y="364" class="d-l">suspend</text>
+          <line x1="872" y1="328" x2="872" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="879" y="364" class="d-l">resume</text>
+          <line x1="990" y1="328" x2="990" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="983" y="364" text-anchor="end" class="d-l">work</text>
+          <line x1="1040" y1="496" x2="1040" y2="329" class="d-arrow" marker-end="url(#ah2)"/><text x="1033" y="364" text-anchor="end" class="d-l">result</text>
+          <line x1="1104" y1="328" x2="1104" y2="395" class="d-arrow" marker-end="url(#ah2)"/><text x="1111" y="364" class="d-l">delete</text>
+
+          <!-- row 4: what the agent runtime does in response -->
+          <rect x="344" y="396" width="100" height="44" rx="6" class="d-chip-rt"/>
+          <text x="354" y="414" class="d-s">restores onto</text><text x="354" y="430" class="d-s">host A</text>
+          <rect x="580" y="396" width="94" height="44" rx="6" class="d-chip-rt"/>
+          <text x="590" y="414" class="d-s">saves memory,</text><text x="590" y="430" class="d-s">frees host A</text>
+          <rect x="860" y="396" width="92" height="44" rx="6" class="d-chip-rt"/>
+          <text x="870" y="414" class="d-s">restores onto</text><text x="870" y="430" class="d-s">host B</text>
+          <rect x="1092" y="396" width="104" height="44" rx="6" class="d-chip-rt"/>
+          <text x="1102" y="414" class="d-s">removes agent</text><text x="1102" y="430" class="d-s">and snapshot</text>
+
+          <rect x="466" y="409" width="56" height="18" rx="9" class="d-pill"/><text x="494" y="422" text-anchor="middle" class="d-m">router</text>
+          <rect x="962" y="409" width="56" height="18" rx="9" class="d-pill"/><text x="990" y="422" text-anchor="middle" class="d-m">router</text>
+          <text x="746" y="422" text-anchor="middle" class="d-p d-halo">nothing running</text>
+
+          <line x1="356" y1="440" x2="356" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="364" y="465" class="d-m">≈ 50 ms</text>
+          <line x1="628" y1="440" x2="628" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="636" y="465" class="d-m">≈ 130 ms</text>
+          <line x1="872" y1="440" x2="872" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="880" y="465" class="d-m">≈ 50 ms</text>
+          <line x1="1104" y1="440" x2="1104" y2="495" class="d-arrow" marker-end="url(#ah2)"/>
+
+          <!-- row 5: the agent's state -->
+          <rect x="370" y="496" width="270" height="38" rx="5" class="d-own"/>
+          <text x="505" y="519" text-anchor="middle" class="d-on-own">running on host A</text>
+          <rect x="640" y="496" width="244" height="38" rx="5" class="d-frozen"/>
+          <text x="693" y="519" text-anchor="middle" class="d-s c-own">frozen in storage</text>
+          <rect x="884" y="496" width="232" height="38" rx="5" class="d-own"/>
+          <text x="1000" y="519" text-anchor="middle" class="d-on-own">running on host B, memory intact</text>
+          <text x="1126" y="519" class="d-p">removed</text>
+
+          <!-- row 6: compute held -->
+          <path d="M370 624 L370 580 L640 580 L640 624 Z M884 624 L884 580 L1116 580 L1116 624 Z" class="d-comp-area"/>
+          <path d="M216 624 L370 624 L370 580 L640 580 L640 624 L884 624 L884 580 L1116 580 L1116 624 L1214 624" class="d-comp-line"/>
+          <text x="505" y="607" text-anchor="middle" class="d-s c-own">one slot</text>
+          <text x="1000" y="607" text-anchor="middle" class="d-s c-own">one slot</text>
+          <text x="746" y="602" text-anchor="middle" class="d-l d-halo">zero, for 17 hours</text>
+
+          <!-- time is compressed here -->
+          <polygon points="740,251 748,223 754,223 746,251" class="d-gap"/>
+          <line x1="740" y1="251" x2="748" y2="223" class="d-gapline"/><line x1="746" y1="251" x2="754" y2="223" class="d-gapline"/>
+          <polygon points="740,331 748,303 754,303 746,331" class="d-gap"/>
+          <line x1="740" y1="331" x2="748" y2="303" class="d-gapline"/><line x1="746" y1="331" x2="754" y2="303" class="d-gapline"/>
+          <polygon points="739,538 749,492 755,492 745,538" class="d-gap"/>
+          <line x1="739" y1="538" x2="749" y2="492" class="d-gapline"/><line x1="745" y1="538" x2="755" y2="492" class="d-gapline"/>
+          <polygon points="741,631 747,617 753,617 747,631" class="d-gap"/>
+          <line x1="741" y1="631" x2="747" y2="617" class="d-gapline"/><line x1="747" y1="631" x2="753" y2="617" class="d-gapline"/>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><span class="sw own"></span>The team's workflow and agent, active</li>
+        <li><span class="sw frozen"></span>The team's workflow waiting; the agent frozen</li>
+        <li><span class="sw wfsolid"></span>Agent lifecycle manager</li>
+        <li><span class="sw rt"></span>Agent runtime acting</li>
+      </ul>
+      <figcaption><b>Figure 2.</b> One refund request across a 17-hour wait. The team's workflow issues two asks and nothing else. The create, the wakes, the idle countdown, the freeze and the removal all come from the platform. The 17 hours is illustrative; in the test run the wait was about a minute. Wake and freeze times are medians of four measured cycles on the local build.</figcaption>
+    </figure>
+
+    <div class="cols">
+      <div>
+        <span class="num">A</span>
+        <h3>The team says what, the platform decides when</h3>
+        <p>The workflow asks for work and waits for a person. It contains no wake, freeze or delete. The platform knows the agent is idle because it is the one handing out the work.</p>
+      </div>
+      <div>
+        <span class="num">B</span>
+        <h3>The agent occupies a machine only while working</h3>
+        <p>About 50 ms to wake and about 130 ms to freeze. Between pieces of work it is a file in storage, and the host it used is free for another agent.</p>
+      </div>
+      <div>
+        <span class="num">C</span>
+        <h3>Memory comes back whole, on any host</h3>
+        <p>The second ask sends no order details. The agent woke from storage and issued the right refund from what it remembered of the first.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ RESPONSIBILITIES ============================ -->
+  <section id="responsibilities">
+    <div class="sec-head">
+      <span class="kicker">Responsibilities</span>
+      <h2>What the platform takes on, and what stays with the team</h2>
+      <p>The split is the same for every team, whichever workflow engine they use.</p>
+    </div>
+    <div class="status">
+      <div>
+        <h3><span class="dot plat"></span>The platform takes on</h3>
+        <ul>
+          <li><b>One API for any workflow engine.</b> Ask an agent for work, wait for the answer, release it. An engine needs nothing more than the ability to make a web request.</li>
+          <li><b>Waking and freezing.</b> An agent is woken when work arrives and frozen once it has been idle for a set time. Callers never request either.</li>
+          <li><b>Memory across a freeze.</b> A frozen agent comes back with everything it had in memory, on whichever host is free.</li>
+          <li><b>Clean-up.</b> When a workflow ends, whether it completes, fails or is cancelled, the agents it used are removed.</li>
+          <li><b>Durability.</b> Each agent's state and pending work are recorded, so a restart of the lifecycle manager loses nothing and a retried request does not repeat the work.</li>
+          <li><b>A check at deploy.</b> Every new agent version is started, frozen and woken before it is accepted. One that shares identity between copies, or loses its memory, is rejected.</li>
+          <li><b>Isolation.</b> Each agent runs in its own sandbox, and its outbound calls are blocked unless a rule allows them.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><span class="dot team"></span>The team keeps</h3>
+        <ul>
+          <li><b>The business process.</b> Its steps, their order and its waits, including waiting for a person, written as their own workflow.</li>
+          <li><b>The workflow engine.</b> Their choice, and theirs to run. Temporal has a ready-made connector; any other engine calls the same API.</li>
+          <li><b>The agent's logic.</b> What it does with a message, and what it chooses to remember.</li>
+          <li><b>The agent's packaging.</b> Any language or tool in a container, as long as it answers the platform's four web addresses. A Python library does that for them today, and a wrapper does the same for any command-line tool.</li>
+          <li><b>Its outside connections.</b> Which services the agent needs to reach. Access is closed by default and opened per agent.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ CODE: THE TEAM ============================ -->
+  <section id="code">
+    <div class="sec-head">
+      <span class="kicker">Code · the team's side</span>
+      <h2>What a team writes</h2>
+      <p>An agent, a workflow, and a few lines to connect them. The excerpts below are the example team's own code. None of it wakes, freezes or removes an agent.</p>
+    </div>
+
+    <details class="apifold">
+      <summary>
+        <span class="fold-title">The agent web API</span>
+        <span class="fold-hint">Four addresses every agent inherits from the platform's library</span>
+        <span class="fold-chips"><code>GET /health</code><code>GET /v1/info</code><code>POST /v1/asks</code><code>GET /v1/asks/&lt;id&gt;</code></span>
+        <span class="fold-toggle" aria-hidden="true"></span>
+      </summary>
+      <div class="apidoc">
+        <div class="apidoc-head">
+          <p>An agent inherits these four addresses from the platform's library. The team does not write them. Three lines of the team's own code bring them in:</p>
+          <ul class="inherit">
+            <li><code>agent = Agent()</code><span>creates the object that carries the API.</span></li>
+            <li><code>@agent.on_message</code><span>hands it the team's function.</span></li>
+            <li><code>agent.serve()</code><span>starts a small web server inside the agent's own process, on port 80, which answers all four.</span></li>
+          </ul>
+          <p>The platform is the only caller. One of the four addresses runs the team's function; the library answers the other three alone.</p>
+        </div>
+      <article class="apicard">
+        <div class="ep-doc">
+          <div class="ep-line"><span class="verb">GET</span><code>/health</code></div>
+          <p class="ep-what">Is the agent ready to take work?</p>
+          <p class="ep-note">The platform waits for this answer before it treats a newly woken agent as ready.</p>
+          <span class="ep-runs">Answered by the library</span>
+        </div>
+        <div class="ep-io">
+          
+          <div class="jbox"><div class="jhead"><span>Response</span><span class="ok">200 OK</span></div><pre>{
+  <span class="j-k">"ready"</span>: <span class="j-l">true</span>
+}</pre></div>
+        </div>
+      </article>
+      <article class="apicard">
+        <div class="ep-doc">
+          <div class="ep-line"><span class="verb">GET</span><code>/v1/info</code></div>
+          <p class="ep-what">Who is this agent, and how much has it done?</p>
+          <p class="ep-note">The identity is created the first time it is needed and never changes afterwards, including across a freeze. The deploy check uses it to confirm that two copies differ and that memory survives.</p>
+          <span class="ep-runs">Answered by the library</span>
+        </div>
+        <div class="ep-io">
+          
+          <div class="jbox"><div class="jhead"><span>Response</span><span class="ok">200 OK</span></div><pre>{
+  <span class="j-k">"contract"</span>: <span class="j-s">"v1"</span>,
+  <span class="j-k">"instance_id"</span>: <span class="j-s">"aa01a6851023"</span>,
+  <span class="j-k">"asks_handled"</span>: <span class="j-n">2</span>
+}</pre></div>
+        </div>
+      </article>
+      <article class="apicard team">
+        <div class="ep-doc">
+          <div class="ep-line"><span class="verb post">POST</span><code>/v1/asks</code></div>
+          <p class="ep-what">Here is a piece of work.</p>
+          <p class="ep-note">The library answers at once and runs the function registered with <code>@agent.on_message</code> in the background, passing it <code>input</code>. There is one function per agent, so every piece of work goes to it. Sending the same <code>id</code> again returns the existing record with <code>200</code> and does not start the work a second time.</p>
+          <span class="ep-runs yes">Runs the team's function</span>
+        </div>
+        <div class="ep-io">
+          <div class="jbox"><div class="jhead"><span>Request body</span></div><pre>{
+  <span class="j-k">"id"</span>: <span class="j-s">"refund-1001-refund-investigator-1"</span>,
+  <span class="j-k">"input"</span>: {
+    <span class="j-k">"task"</span>: <span class="j-s">"review"</span>,
+    <span class="j-k">"order_id"</span>: <span class="j-s">"refund-1001"</span>,
+    <span class="j-k">"amount"</span>: <span class="j-n">480</span>,
+    <span class="j-k">"reason"</span>: <span class="j-s">"arrived broken"</span>
+  }
+}</pre></div>
+          <div class="jbox"><div class="jhead"><span>Response</span><span class="ok">202 Accepted</span></div><pre>{
+  <span class="j-k">"id"</span>: <span class="j-s">"refund-1001-refund-investigator-1"</span>,
+  <span class="j-k">"status"</span>: <span class="j-s">"running"</span>,
+  <span class="j-k">"output"</span>: <span class="j-l">null</span>,
+  <span class="j-k">"error"</span>: <span class="j-s">""</span>,
+  <span class="j-k">"progress"</span>: <span class="j-l">null</span>
+}</pre></div>
+        </div>
+      </article>
+      <article class="apicard">
+        <div class="ep-doc">
+          <div class="ep-line"><span class="verb">GET</span><code>/v1/asks/&lt;id&gt;</code></div>
+          <p class="ep-what">How is that piece of work going?</p>
+          <p class="ep-note"><code>status</code> is <code>running</code>, <code>done</code> or <code>failed</code>. <code>output</code> is whatever the team's function returned. If the function raised an error, <code>status</code> is <code>failed</code> and <code>error</code> says why. An unknown <code>id</code> gets <code>404</code>.</p>
+          <span class="ep-runs">Answered by the library</span>
+        </div>
+        <div class="ep-io">
+          
+          <div class="jbox"><div class="jhead"><span>Response</span><span class="ok">200 OK</span></div><pre>{
+  <span class="j-k">"id"</span>: <span class="j-s">"refund-1001-refund-investigator-1"</span>,
+  <span class="j-k">"status"</span>: <span class="j-s">"done"</span>,
+  <span class="j-k">"output"</span>: {
+    <span class="j-k">"recommendation"</span>: <span class="j-s">"refund in full"</span>,
+    <span class="j-k">"amount"</span>: <span class="j-n">480</span>,
+    <span class="j-k">"needs_approval"</span>: <span class="j-l">true</span>
+  },
+  <span class="j-k">"error"</span>: <span class="j-s">""</span>,
+  <span class="j-k">"progress"</span>: <span class="j-s">"checking the refund policy"</span>
+}</pre></div>
+        </div>
+      </article>
+        <p class="apidoc-foot">A team working in another language, without the library, would serve these four addresses themselves.</p>
+      </div>
+    </details>
+
+    <article class="codecard c-agent">
+      <div class="rail">
+        <span class="own-tag t-own">Solution team</span>
+        <h3>The agent</h3>
+        <p class="path">examples/<wbr>refunds/<wbr>agent/<wbr>agent.py<br>lines 11–55 and 69–70</p>
+        <ul>
+          <li>One function. It is given a message and returns an answer.</li>
+          <li>The first marked line registers it; the last starts it. Everything between is the team's own logic.</li>
+          <li>What it learns goes in <code>ctx.memory</code>. The refund task reads back what the review stored, even after a freeze.</li>
+          <li>They implement no web API. This team uses the platform's Python library, which answers the platform's calls and runs this function when work arrives. The reference above shows what it answers.</li>
+        </ul>
+      </div>
+      <div class="code" tabindex="0" role="region" aria-label="Excerpt from examples/refunds/agent/agent.py"><div class="codeinner">
+<div class="row"><span class="ln">11</span><span class="lc"><span class="tk-k">import</span> time</span></div>
+<div class="row"><span class="ln">12</span><span class="lc"></span></div>
+<div class="row"><span class="ln">13</span><span class="lc"><span class="tk-k">from</span> platform_agent <span class="tk-k">import</span> Agent</span></div>
+<div class="row"><span class="ln">14</span><span class="lc"></span></div>
+<div class="row"><span class="ln">15</span><span class="lc">APPROVAL_LIMIT = 200  <span class="tk-c"># refunds above this need a manager's sign-off</span></span></div>
+<div class="row"><span class="ln">16</span><span class="lc"></span></div>
+<div class="row"><span class="ln">17</span><span class="lc">agent = Agent()</span></div>
+<div class="row"><span class="ln">18</span><span class="lc"></span></div>
+<div class="row"><span class="ln">19</span><span class="lc"></span></div>
+<div class="row hl"><span class="ln">20</span><span class="lc"><span class="tk-d">@agent.on_message</span></span></div>
+<div class="row"><span class="ln">21</span><span class="lc"><span class="tk-k">def</span> handle(message, ctx):</span></div>
+<div class="row"><span class="ln">22</span><span class="lc">    task = message[<span class="tk-s">"task"</span>]</span></div>
+<div class="row"><span class="ln">23</span><span class="lc"></span></div>
+<div class="row"><span class="ln">24</span><span class="lc">    <span class="tk-k">if</span> task == <span class="tk-s">"review"</span>:</span></div>
+<div class="row"><span class="ln">25</span><span class="lc">        ctx.progress(<span class="tk-s">"reading the order"</span>)</span></div>
+<div class="row"><span class="ln">26</span><span class="lc">        time.sleep(2)</span></div>
+<div class="row"><span class="ln">27</span><span class="lc">        ctx.progress(<span class="tk-s">"checking the refund policy"</span>)</span></div>
+<div class="row"><span class="ln">28</span><span class="lc">        time.sleep(2)</span></div>
+<div class="row"><span class="ln">29</span><span class="lc">        <span class="tk-c"># Remembered for later tasks on this case.</span></span></div>
+<div class="row hl"><span class="ln">30</span><span class="lc">        ctx.memory[<span class="tk-s">"case"</span>] = {</span></div>
+<div class="row"><span class="ln">31</span><span class="lc">            <span class="tk-s">"order_id"</span>: message[<span class="tk-s">"order_id"</span>],</span></div>
+<div class="row"><span class="ln">32</span><span class="lc">            <span class="tk-s">"amount"</span>: message[<span class="tk-s">"amount"</span>],</span></div>
+<div class="row"><span class="ln">33</span><span class="lc">            <span class="tk-s">"reason"</span>: message[<span class="tk-s">"reason"</span>],</span></div>
+<div class="row"><span class="ln">34</span><span class="lc">        }</span></div>
+<div class="row"><span class="ln">35</span><span class="lc">        <span class="tk-k">return</span> {</span></div>
+<div class="row"><span class="ln">36</span><span class="lc">            <span class="tk-s">"recommendation"</span>: <span class="tk-s">"refund in full"</span>,</span></div>
+<div class="row"><span class="ln">37</span><span class="lc">            <span class="tk-s">"amount"</span>: message[<span class="tk-s">"amount"</span>],</span></div>
+<div class="row"><span class="ln">38</span><span class="lc">            <span class="tk-s">"needs_approval"</span>: message[<span class="tk-s">"amount"</span>] &gt; APPROVAL_LIMIT,</span></div>
+<div class="row"><span class="ln">39</span><span class="lc">            <span class="tk-s">"summary"</span>: <span class="tk-s">f"Order {message['order_id']}: {message['reason']}. Policy allows a full refund."</span>,</span></div>
+<div class="row"><span class="ln">40</span><span class="lc">        }</span></div>
+<div class="row"><span class="ln">41</span><span class="lc"></span></div>
+<div class="row"><span class="ln">42</span><span class="lc">    <span class="tk-c"># Every task below relies on what "review" left in memory.</span></span></div>
+<div class="row hl"><span class="ln">43</span><span class="lc">    case = ctx.memory.get(<span class="tk-s">"case"</span>)</span></div>
+<div class="row"><span class="ln">44</span><span class="lc">    <span class="tk-k">if</span> case <span class="tk-k">is</span> <span class="tk-k">None</span>:</span></div>
+<div class="row"><span class="ln">45</span><span class="lc">        <span class="tk-k">raise</span> RuntimeError(<span class="tk-s">"asked to act on a case this agent has not reviewed"</span>)</span></div>
+<div class="row"><span class="ln">46</span><span class="lc"></span></div>
+<div class="row"><span class="ln">47</span><span class="lc">    <span class="tk-k">if</span> task == <span class="tk-s">"issue_refund"</span>:</span></div>
+<div class="row"><span class="ln">48</span><span class="lc">        ctx.progress(<span class="tk-s">"issuing the refund"</span>)</span></div>
+<div class="row"><span class="ln">49</span><span class="lc">        time.sleep(2)</span></div>
+<div class="row"><span class="ln">50</span><span class="lc">        <span class="tk-k">return</span> {</span></div>
+<div class="row"><span class="ln">51</span><span class="lc">            <span class="tk-s">"refunded"</span>: case[<span class="tk-s">"amount"</span>],</span></div>
+<div class="row"><span class="ln">52</span><span class="lc">            <span class="tk-s">"order_id"</span>: case[<span class="tk-s">"order_id"</span>],</span></div>
+<div class="row"><span class="ln">53</span><span class="lc">            <span class="tk-s">"message_to_customer"</span>: <span class="tk-s">f"Your refund of ${case['amount']} for order {case['order_id']} is on its way."</span>,</span></div>
+<div class="row"><span class="ln">54</span><span class="lc">            <span class="tk-s">"handled_by"</span>: ctx.instance_id,</span></div>
+<div class="row"><span class="ln">55</span><span class="lc">        }</span></div>
+<div class="row gap"><span class="ln">⋮</span><span class="lc"></span></div>
+<div class="row"><span class="ln">69</span><span class="lc"><span class="tk-k">if</span> __name__ == <span class="tk-s">"__main__"</span>:</span></div>
+<div class="row hl"><span class="ln">70</span><span class="lc">    agent.serve()</span></div>
+      </div></div>
+    </article>
+
+    <article class="codecard c-agent">
+      <div class="rail">
+        <span class="own-tag t-own">Solution team</span>
+        <h3>The business workflow</h3>
+        <p class="path">examples/<wbr>refunds/<wbr>workflow/<wbr>workflow.py<br>lines 53–76</p>
+        <ul>
+          <li>The steps of a refund, in business terms, on the team's own engine.</li>
+          <li>The marked lines are every contact with the platform: name an agent, ask it for work.</li>
+          <li>Line 65 can wait for days. Nothing here tells anyone to free the agent meanwhile.</li>
+        </ul>
+      </div>
+      <div class="code" tabindex="0" role="region" aria-label="Excerpt from examples/refunds/workflow/workflow.py"><div class="codeinner">
+<div class="row"><span class="ln">53</span><span class="lc"><span class="tk-d">@workflow.run</span></span></div>
+<div class="row"><span class="ln">54</span><span class="lc"><span class="tk-k">async</span> <span class="tk-k">def</span> run(self, request: RefundInput) -&gt; RefundStatus:</span></div>
+<div class="row"><span class="ln">55</span><span class="lc">    status = self._status</span></div>
+<div class="row hl"><span class="ln">56</span><span class="lc">    investigator = agent(<span class="tk-s">"refund-investigator"</span>)</span></div>
+<div class="row"><span class="ln">57</span><span class="lc"></span></div>
+<div class="row"><span class="ln">58</span><span class="lc">    status.stage = <span class="tk-s">"under review"</span></span></div>
+<div class="row hl"><span class="ln">59</span><span class="lc">    status.finding = <span class="tk-k">await</span> investigator.ask({</span></div>
+<div class="row"><span class="ln">60</span><span class="lc">        <span class="tk-s">"task"</span>: <span class="tk-s">"review"</span>, <span class="tk-s">"order_id"</span>: request.order_id, <span class="tk-s">"amount"</span>: request.amount, <span class="tk-s">"reason"</span>: request.reason,</span></div>
+<div class="row"><span class="ln">61</span><span class="lc">    })</span></div>
+<div class="row"><span class="ln">62</span><span class="lc"></span></div>
+<div class="row"><span class="ln">63</span><span class="lc">    <span class="tk-k">if</span> status.finding[<span class="tk-s">"needs_approval"</span>]:</span></div>
+<div class="row"><span class="ln">64</span><span class="lc">        status.stage = <span class="tk-s">"waiting for sign-off"</span></span></div>
+<div class="row"><span class="ln">65</span><span class="lc">        <span class="tk-k">await</span> workflow.wait_condition(<span class="tk-k">lambda</span>: self._decision <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span>)</span></div>
+<div class="row"><span class="ln">66</span><span class="lc">        <span class="tk-k">if</span> <span class="tk-k">not</span> self._decision:</span></div>
+<div class="row"><span class="ln">67</span><span class="lc">            status.stage = <span class="tk-s">"explaining the rejection"</span></span></div>
+<div class="row hl"><span class="ln">68</span><span class="lc">            status.outcome = <span class="tk-k">await</span> investigator.ask({<span class="tk-s">"task"</span>: <span class="tk-s">"explain_rejection"</span>})</span></div>
+<div class="row"><span class="ln">69</span><span class="lc">            status.stage = <span class="tk-s">"closed: rejected"</span></span></div>
+<div class="row"><span class="ln">70</span><span class="lc">            <span class="tk-k">return</span> status</span></div>
+<div class="row"><span class="ln">71</span><span class="lc"></span></div>
+<div class="row"><span class="ln">72</span><span class="lc">    status.stage = <span class="tk-s">"issuing the refund"</span></span></div>
+<div class="row"><span class="ln">73</span><span class="lc">    <span class="tk-c"># No order details are passed here: the agent remembers the case.</span></span></div>
+<div class="row hl"><span class="ln">74</span><span class="lc">    status.outcome = <span class="tk-k">await</span> investigator.ask({<span class="tk-s">"task"</span>: <span class="tk-s">"issue_refund"</span>})</span></div>
+<div class="row"><span class="ln">75</span><span class="lc">    status.stage = <span class="tk-s">"closed: refunded"</span></span></div>
+<div class="row"><span class="ln">76</span><span class="lc">    <span class="tk-k">return</span> status</span></div>
+      </div></div>
+    </article>
+
+    <article class="codecard c-agent">
+      <div class="rail">
+        <span class="own-tag t-own">Solution team</span>
+        <h3>Connecting it</h3>
+        <p class="path">worker.py, agent.conf, and one command</p>
+        <ul>
+          <li>One marked line in their worker adds the platform's connector and the clean-up when a workflow ends.</li>
+          <li>Four settings name the agent, its team and its size.</li>
+          <li>One command builds the agent, deploys it, and runs the freeze test.</li>
+        </ul>
+      </div>
+      <div class="code" tabindex="0" role="region" aria-label="Excerpts from the team's worker and settings"><div class="codeinner">
+<div class="row tag"><span class="ln"></span><span class="lc">examples/refunds/workflow/worker.py</span></div>
+<div class="row"><span class="ln">17</span><span class="lc">worker = Worker(</span></div>
+<div class="row"><span class="ln">18</span><span class="lc">    client,</span></div>
+<div class="row"><span class="ln">19</span><span class="lc">    task_queue=<span class="tk-s">"refunds"</span>,</span></div>
+<div class="row"><span class="ln">20</span><span class="lc">    workflows=[RefundRequest],</span></div>
+<div class="row"><span class="ln">21</span><span class="lc">    <span class="tk-c"># Everything the platform adds: the `agent(...)` connector and clean-up.</span></span></div>
+<div class="row hl"><span class="ln">22</span><span class="lc">    **platform_worker_options(team=<span class="tk-s">"refunds"</span>),</span></div>
+<div class="row"><span class="ln">23</span><span class="lc">)</span></div>
+<div class="row tag"><span class="ln"></span><span class="lc">examples/refunds/agent/agent.conf</span></div>
+<div class="row"><span class="ln">2</span><span class="lc">NAME=refund-investigator</span></div>
+<div class="row"><span class="ln">3</span><span class="lc">TEAM=refunds</span></div>
+<div class="row"><span class="ln">4</span><span class="lc">CPU_MILLICORES=500</span></div>
+<div class="row"><span class="ln">5</span><span class="lc">MEMORY_MB=256</span></div>
+<div class="row tag"><span class="ln"></span><span class="lc">in a terminal</span></div>
+<div class="row"><span class="ln">$</span><span class="lc">scripts/deploy-agent.sh examples/refunds/agent</span></div>
+      </div></div>
+    </article>
+
+  </section>
+
+  <!-- ============================ CODE: THE PLATFORM ============================ -->
+  <section id="platform-code">
+    <div class="sec-head">
+      <span class="kicker">Code · the platform's side</span>
+      <h2>What the platform does so they don't have to</h2>
+      <p>Highlights from the three pieces behind those few lines: the lifecycle manager that decides when agents wake and sleep, the agent construct a workflow calls, and the agent adapter that fits a team's function to the platform. All excerpts are from the repository, unedited.</p>
+    </div>
+
+    <article class="codecard c-wf">
+      <div class="rail">
+        <span class="own-tag t-wf">Platform</span>
+        <h3>Agent lifecycle manager</h3>
+        <p class="path">lifecycle-manager/<wbr>app/<wbr>lifecycle.py<br>lines 82–102, 108–112, 137–140</p>
+        <ul>
+          <li>One of these runs for every agent. It is the only place that decides to wake or freeze.</li>
+          <li>Awake, it waits for more work for the idle window, then freezes the agent. Frozen, it waits with nothing running.</li>
+          <li>The marked lines are the runtime commands: create, suspend, resume, delete.</li>
+        </ul>
+      </div>
+      <div class="code" tabindex="0" role="region" aria-label="Excerpts from lifecycle-manager/app/lifecycle.py"><div class="codeinner">
+<div class="row hl"><span class="ln">82</span><span class="lc"><span class="tk-k">await</span> workflow.execute_activity(<span class="tk-s">"CreateActor"</span>, actor, **_LIFECYCLE)</span></div>
+<div class="row"><span class="ln">83</span><span class="lc">awake = <span class="tk-k">False</span></span></div>
+<div class="row"><span class="ln">84</span><span class="lc"></span></div>
+<div class="row"><span class="ln">85</span><span class="lc"><span class="tk-k">while</span> <span class="tk-k">True</span>:</span></div>
+<div class="row"><span class="ln">86</span><span class="lc">    <span class="tk-c"># Awake: wait for more work, but only for the idle window.</span></span></div>
+<div class="row"><span class="ln">87</span><span class="lc">    <span class="tk-c"># Frozen: wait for as long as it takes (or until the ttl), with</span></span></div>
+<div class="row"><span class="ln">88</span><span class="lc">    <span class="tk-c"># nothing running anywhere.</span></span></div>
+<div class="row"><span class="ln">89</span><span class="lc">    <span class="tk-k">try</span>:</span></div>
+<div class="row"><span class="ln">90</span><span class="lc">        <span class="tk-k">await</span> workflow.wait_condition(</span></div>
+<div class="row"><span class="ln">91</span><span class="lc">            <span class="tk-k">lambda</span>: self._release <span class="tk-k">or</span> bool(self._queue),</span></div>
+<div class="row"><span class="ln">92</span><span class="lc">            timeout=idle <span class="tk-k">if</span> awake <span class="tk-k">else</span> ttl,</span></div>
+<div class="row"><span class="ln">93</span><span class="lc">        )</span></div>
+<div class="row"><span class="ln">94</span><span class="lc">    <span class="tk-k">except</span> asyncio.TimeoutError:</span></div>
+<div class="row"><span class="ln">95</span><span class="lc">        <span class="tk-k">if</span> awake:</span></div>
+<div class="row hl"><span class="ln">96</span><span class="lc">            <span class="tk-k">await</span> workflow.execute_activity(<span class="tk-s">"SuspendActor"</span>, actor, **_LIFECYCLE)</span></div>
+<div class="row"><span class="ln">97</span><span class="lc">            awake = <span class="tk-k">False</span></span></div>
+<div class="row"><span class="ln">98</span><span class="lc">            status.freezes += 1</span></div>
+<div class="row"><span class="ln">99</span><span class="lc">            status.state = <span class="tk-s">"frozen"</span></span></div>
+<div class="row"><span class="ln">100</span><span class="lc">            <span class="tk-k">continue</span></span></div>
+<div class="row"><span class="ln">101</span><span class="lc">        status.ended = <span class="tk-s">"expired"</span></span></div>
+<div class="row"><span class="ln">102</span><span class="lc">        <span class="tk-k">return</span> status</span></div>
+<div class="row gap"><span class="ln">⋮</span><span class="lc"></span></div>
+<div class="row"><span class="ln">108</span><span class="lc">signal = self._queue.pop(0)</span></div>
+<div class="row"><span class="ln">109</span><span class="lc">record = status.asks[signal.id]</span></div>
+<div class="row hl"><span class="ln">110</span><span class="lc">place: Placement = <span class="tk-k">await</span> workflow.execute_activity(</span></div>
+<div class="row"><span class="ln">111</span><span class="lc">    <span class="tk-s">"ResumeActor"</span>, actor, result_type=Placement, **_LIFECYCLE</span></div>
+<div class="row"><span class="ln">112</span><span class="lc">)</span></div>
+<div class="row gap"><span class="ln">⋮</span><span class="lc"></span></div>
+<div class="row"><span class="ln">137</span><span class="lc"><span class="tk-k">finally</span>:</span></div>
+<div class="row"><span class="ln">138</span><span class="lc">    <span class="tk-c"># Whatever ends the lifecycle, remove the agent. Shielded so it</span></span></div>
+<div class="row"><span class="ln">139</span><span class="lc">    <span class="tk-c"># still runs after a cancel.</span></span></div>
+<div class="row hl"><span class="ln">140</span><span class="lc">    <span class="tk-k">await</span> asyncio.shield(workflow.execute_activity(<span class="tk-s">"DeleteActor"</span>, actor, **_LIFECYCLE))</span></div>
+      </div></div>
+    </article>
+
+    <article class="codecard c-wf">
+      <div class="rail">
+        <span class="own-tag t-wf">Platform</span>
+        <h3>The agent construct</h3>
+        <p class="path">sdk/<wbr>platform_sdk/<wbr>temporal/<wbr>__init__.py<br>lines 56–72 and 105–116</p>
+        <ul>
+          <li>What <code>agent(…).ask(…)</code> does inside a team's workflow.</li>
+          <li>It gives each ask a unique ID and hands it to the lifecycle manager. It knows nothing about the runtime.</li>
+          <li>The second part runs when any workflow ends and releases the agents it used, which is why teams never clean up.</li>
+        </ul>
+      </div>
+      <div class="code" tabindex="0" role="region" aria-label="Excerpts from sdk/platform_sdk/temporal/__init__.py"><div class="codeinner">
+<div class="row"><span class="ln">56</span><span class="lc"><span class="tk-k">async</span> <span class="tk-k">def</span> ask(self, input: Any, *, timeout: timedelta = timedelta(hours=1)) -&gt; Any:</span></div>
+<div class="row"><span class="ln">57</span><span class="lc"><span class="tk-c">    """Gives the agent a piece of work and returns its answer.</span></span></div>
+<div class="row"><span class="ln">58</span><span class="lc"><span class="tk-c"></span></span></div>
+<div class="row"><span class="ln">59</span><span class="lc"><span class="tk-c">    Raises ActivityError if the agent's own code fails on it.</span></span></div>
+<div class="row"><span class="ln">60</span><span class="lc"><span class="tk-c">    """</span></span></div>
+<div class="row"><span class="ln">61</span><span class="lc">    self._asks += 1</span></div>
+<div class="row"><span class="ln">62</span><span class="lc">    self._used = <span class="tk-k">True</span></span></div>
+<div class="row"><span class="ln">63</span><span class="lc">    owner = workflow.info().workflow_id</span></div>
+<div class="row hl"><span class="ln">64</span><span class="lc">    <span class="tk-k">return</span> <span class="tk-k">await</span> workflow.execute_activity(</span></div>
+<div class="row"><span class="ln">65</span><span class="lc">        ASK_ACTIVITY,</span></div>
+<div class="row"><span class="ln">66</span><span class="lc">        AskInput(kind=self.kind, owner=owner, name=self.name, ask_id=<span class="tk-s">f"{owner}-{self.name}-{self._asks}"</span>,</span></div>
+<div class="row"><span class="ln">67</span><span class="lc">                 input=input, idle_seconds=self.idle_seconds),</span></div>
+<div class="row"><span class="ln">68</span><span class="lc">        start_to_close_timeout=timeout,</span></div>
+<div class="row"><span class="ln">69</span><span class="lc">        heartbeat_timeout=timedelta(seconds=60),</span></div>
+<div class="row"><span class="ln">70</span><span class="lc">        retry_policy=RetryPolicy(initial_interval=timedelta(seconds=1), maximum_interval=timedelta(seconds=20),</span></div>
+<div class="row"><span class="ln">71</span><span class="lc">                                 maximum_attempts=6),</span></div>
+<div class="row"><span class="ln">72</span><span class="lc">    )</span></div>
+<div class="row gap"><span class="ln">⋮</span><span class="lc"></span></div>
+<div class="row"><span class="ln">105</span><span class="lc"><span class="tk-k">class</span> _ReleaseOnExit(WorkflowInboundInterceptor):</span></div>
+<div class="row"><span class="ln">106</span><span class="lc">    <span class="tk-k">async</span> <span class="tk-k">def</span> execute_workflow(self, input: ExecuteWorkflowInput) -&gt; Any:</span></div>
+<div class="row"><span class="ln">107</span><span class="lc">        <span class="tk-k">try</span>:</span></div>
+<div class="row"><span class="ln">108</span><span class="lc">            <span class="tk-k">return</span> <span class="tk-k">await</span> super().execute_workflow(input)</span></div>
+<div class="row"><span class="ln">109</span><span class="lc">        <span class="tk-k">finally</span>:</span></div>
+<div class="row"><span class="ln">110</span><span class="lc">            <span class="tk-c"># Whatever ended the workflow (success, failure, cancellation),</span></span></div>
+<div class="row"><span class="ln">111</span><span class="lc">            <span class="tk-c"># hand back every agent it used. Shielded so it runs after a cancel.</span></span></div>
+<div class="row"><span class="ln">112</span><span class="lc">            <span class="tk-k">for</span> handle <span class="tk-k">in</span> getattr(workflow.instance(), _REGISTRY, []):</span></div>
+<div class="row"><span class="ln">113</span><span class="lc">                <span class="tk-k">try</span>:</span></div>
+<div class="row hl"><span class="ln">114</span><span class="lc">                    <span class="tk-k">await</span> asyncio.shield(handle.release())</span></div>
+<div class="row"><span class="ln">115</span><span class="lc">                <span class="tk-k">except</span> Exception <span class="tk-k">as</span> err:  <span class="tk-c"># never mask the workflow's own outcome</span></span></div>
+<div class="row"><span class="ln">116</span><span class="lc">                    workflow.logger.warning(<span class="tk-s">"could not release agent %s: %s"</span>, handle.name, err)</span></div>
+      </div></div>
+    </article>
+
+    <article class="codecard c-wf">
+      <div class="rail">
+        <span class="own-tag t-wf">Platform</span>
+        <h3>The agent adapter</h3>
+        <p class="path">sdk/<wbr>platform_agent/<wbr>server.py<br>lines 93–105 and 112–123</p>
+        <ul>
+          <li>The <code>Agent</code> class a team's function is registered on. It adapts that function to the platform by serving the four web addresses the platform calls, so a team using it does not implement them.</li>
+          <li>Identity is created on first use, never at startup, because every agent is cloned from one started copy.</li>
+          <li>A repeated ask with a known ID returns the existing one, so a retry anywhere above never runs the work twice.</li>
+        </ul>
+      </div>
+      <div class="code" tabindex="0" role="region" aria-label="Excerpts from sdk/platform_agent/server.py"><div class="codeinner">
+<div class="row"><span class="ln">93</span><span class="lc"><span class="tk-k">def</span> on_message(self, fn: Callable[[Any, Context], Any]) -&gt; Callable[[Any, Context], Any]:</span></div>
+<div class="row"><span class="ln">94</span><span class="lc"><span class="tk-c">    """Registers the function that does the agent's work."""</span></span></div>
+<div class="row hl"><span class="ln">95</span><span class="lc">    self._handler = fn</span></div>
+<div class="row"><span class="ln">96</span><span class="lc">    <span class="tk-k">return</span> fn</span></div>
+<div class="row"><span class="ln">97</span><span class="lc"></span></div>
+<div class="row"><span class="ln">98</span><span class="lc"><span class="tk-c"># -- internals ---------------------------------------------------------</span></span></div>
+<div class="row"><span class="ln">99</span><span class="lc"></span></div>
+<div class="row"><span class="ln">100</span><span class="lc"><span class="tk-k">def</span> _identity(self) -&gt; str:</span></div>
+<div class="row"><span class="ln">101</span><span class="lc">    <span class="tk-k">with</span> self._lock:</span></div>
+<div class="row hl"><span class="ln">102</span><span class="lc">        <span class="tk-k">if</span> <span class="tk-k">not</span> self._instance_id:</span></div>
+<div class="row"><span class="ln">103</span><span class="lc">            self._instance_id = secrets.token_hex(6)</span></div>
+<div class="row"><span class="ln">104</span><span class="lc">            log(<span class="tk-s">"instance identity created"</span>, instance_id=self._instance_id)</span></div>
+<div class="row"><span class="ln">105</span><span class="lc">        <span class="tk-k">return</span> self._instance_id</span></div>
+<div class="row gap"><span class="ln">⋮</span><span class="lc"></span></div>
+<div class="row"><span class="ln">112</span><span class="lc"><span class="tk-k">def</span> _start(self, ask_id: str, payload: Any) -&gt; tuple:</span></div>
+<div class="row"><span class="ln">113</span><span class="lc">    <span class="tk-k">with</span> self._lock:</span></div>
+<div class="row hl"><span class="ln">114</span><span class="lc">        <span class="tk-k">if</span> ask_id <span class="tk-k">in</span> self._asks:</span></div>
+<div class="row"><span class="ln">115</span><span class="lc">            <span class="tk-k">return</span> dict(self._asks[ask_id]), <span class="tk-k">False</span></span></div>
+<div class="row"><span class="ln">116</span><span class="lc">        ask = {<span class="tk-s">"id"</span>: ask_id, <span class="tk-s">"status"</span>: <span class="tk-s">"running"</span>, <span class="tk-s">"output"</span>: <span class="tk-k">None</span>, <span class="tk-s">"error"</span>: <span class="tk-s">""</span>, <span class="tk-s">"progress"</span>: <span class="tk-k">None</span>,</span></div>
+<div class="row"><span class="ln">117</span><span class="lc">               <span class="tk-s">"started_at"</span>: _now()}</span></div>
+<div class="row"><span class="ln">118</span><span class="lc">        self._asks[ask_id] = ask</span></div>
+<div class="row"><span class="ln">119</span><span class="lc">        snapshot = dict(ask)</span></div>
+<div class="row"><span class="ln">120</span><span class="lc">    self._identity()</span></div>
+<div class="row"><span class="ln">121</span><span class="lc">    log(<span class="tk-s">"ask started"</span>, ask_id=ask_id)</span></div>
+<div class="row"><span class="ln">122</span><span class="lc">    threading.Thread(target=self._run, args=(ask, payload), daemon=<span class="tk-k">True</span>).start()</span></div>
+<div class="row"><span class="ln">123</span><span class="lc">    <span class="tk-k">return</span> snapshot, <span class="tk-k">True</span></span></div>
+      </div></div>
+    </article>
+
+  </section>
+
+
+  <footer>Timings from Jaeger traces of the runtime's control plane, local kind cluster, November 2026 · wake 45–55 ms, freeze to storage 104–138 ms, four cycles each.</footer>
+</div>
