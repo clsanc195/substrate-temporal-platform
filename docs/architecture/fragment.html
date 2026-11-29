@@ -89,6 +89,8 @@ figure { margin: 0; display: flex; flex-direction: column; gap: 14px; }
 .plate svg { display: block; width: 100%; min-width: 1040px; height: auto; }
 figcaption { font-size: 14.5px; color: var(--ink-2); max-width: 82ch; }
 figcaption b { color: var(--ink); font-weight: 600; }
+figcaption code { font: 500 13px var(--f-mono); color: var(--ink); }
+.fig-title { font: 600 22px/1.2 var(--f-serif); margin: 0; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--ink-2); }
 .legend li { display: flex; align-items: center; gap: 9px; }
@@ -330,6 +332,33 @@ table.split td.no { color: var(--ink-3); }
 .apifold[open] > summary { border-bottom: 1px solid var(--line); border-radius: 16px 16px 0 0; }
 .apifold > .apidoc { padding: 20px 22px 22px; }
 .apifold .apidoc-head { padding-top: 0; }
+
+/* ---------- tabs ---------- */
+.tab-radio { position: absolute; opacity: 0; pointer-events: none; }
+#tabs-top { height: 0; margin-bottom: -72px; }
+.tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; margin: -36px 0; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line-strong); overflow-x: auto; }
+.tabs label { cursor: pointer; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 16px; border: 1px solid transparent; border-radius: 10px; color: var(--ink-2); }
+.tabs label b { font: 600 15px/1.2 var(--f-sans); }
+.tabs label span { font: 400 12px/1.2 var(--f-mono); color: var(--ink-3); }
+.tabs label:hover { background: var(--panel); }
+#tab-overview:checked ~ .tabs label[for="tab-overview"],
+#tab-team:checked ~ .tabs label[for="tab-team"],
+#tab-platform:checked ~ .tabs label[for="tab-platform"] { background: var(--panel); border-color: var(--line-strong); color: var(--ink); box-shadow: inset 0 -2px 0 var(--wf-solid); }
+#tab-overview:focus-visible ~ .tabs label[for="tab-overview"],
+#tab-team:focus-visible ~ .tabs label[for="tab-team"],
+#tab-platform:focus-visible ~ .tabs label[for="tab-platform"] { outline: 2px solid var(--wf); outline-offset: 2px; }
+.panel { display: none; flex-direction: column; gap: 72px; min-width: 0; }
+#tab-overview:checked ~ #panel-overview,
+#tab-team:checked ~ #panel-team,
+#tab-platform:checked ~ #panel-platform { display: flex; }
+@media (max-width: 760px) {
+  .tabs label span { display: none; }
+  .panel { gap: 56px; }
+}
+@media print {
+  .tabs { display: none; }
+  .panel { display: flex; }
+}
 </style>
 
 <div class="page">
@@ -347,6 +376,19 @@ table.split td.no { color: var(--ink-3); }
     </ul>
   </header>
 
+  <!-- Three tabs. Radio buttons, so they work without any script. -->
+  <div id="tabs-top"></div>
+  <input class="tab-radio" type="radio" name="tab" id="tab-overview" checked>
+  <input class="tab-radio" type="radio" name="tab" id="tab-team">
+  <input class="tab-radio" type="radio" name="tab" id="tab-platform">
+  <nav class="tabs" aria-label="Parts of this page">
+    <label for="tab-overview"><b>Overview</b><span>Architecture, lifecycle, cardinality</span></label>
+    <label for="tab-team"><b>What a team writes</b><span>The agent and the workflow</span></label>
+    <label for="tab-platform"><b>Inside the platform</b><span>Inner workings and platform code</span></label>
+  </nav>
+
+  <div class="panel" id="panel-overview">
+
   <!-- ============================ FIGURE 1 ============================ -->
   <section id="architecture">
     <div class="sec-head">
@@ -357,7 +399,7 @@ table.split td.no { color: var(--ink-3); }
 
     <figure>
       <div class="plate">
-        <svg viewBox="0 0 1334 850" role="img" aria-label="Architecture. On the left, a solution team owns a business workflow running on a workflow engine of their choice, and an agent packaged as a container. The workflow calls the platform's agent lifecycle manager to ask an agent for work and to release it; the agent is deployed through it too. Both calls will pass an authentication check that is still to be defined. Inside the platform, the agent lifecycle manager contains a work API, a deploy API with a freeze test, and lifecycle logic backed by durable records in a private Temporal. The agent lifecycle manager sends create, resume, suspend and delete commands to Agent Substrate's control plane and sends work to the agent through Substrate's router. Substrate places, freezes and restores agents on warm sandbox hosts and saves frozen agents to a snapshot store. Outbound calls leave through an egress gateway that blocks everything not allowed. All of it runs on Kubernetes.">
+        <svg viewBox="0 0 1334 850" role="img" aria-label="Architecture. On the left, a solution team owns a business workflow running on a workflow engine of their choice, and an agent packaged as a container. The workflow calls the platform's agent lifecycle manager to ask an agent for work and to release it; the agent is deployed through it too. Both calls will pass an authentication check that is still to be defined. Inside the platform, the agent lifecycle manager contains a work API, a deploy API with a freeze test, and lifecycle logic backed by durable records in a private Temporal. The agent lifecycle manager sends create, resume, suspend and delete commands to Agent Substrate's control plane and sends work to the agent through Substrate's router. Substrate places, freezes and restores agents on warm sandbox hosts and saves frozen agents to a snapshot store. Outbound calls leave through an egress gateway that blocks every address an agent's version did not declare and adds the team's key to the calls it allows. All of it runs on Kubernetes.">
           <defs>
             <marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
           </defs>
@@ -504,8 +546,8 @@ table.split td.no { color: var(--ink-3); }
               <text x="1102" y="526" class="d-h">Outside services</text>
               <text x="1102" y="547" class="d-p">Model providers,</text>
               <text x="1102" y="563" class="d-p">business systems</text>
-              <text x="1102" y="586" class="d-m">not connected yet</text>
-              <line x1="964" y1="550" x2="1088" y2="550" class="d-arrow d-dash" marker-end="url(#ah1)"/>
+              <text x="1102" y="586" class="d-m">example: OpenAI</text>
+              <line x1="964" y1="550" x2="1088" y2="550" class="d-arrow" marker-end="url(#ah1)"/>
               <text x="1042" y="541" text-anchor="middle" class="d-l">if allowed</text>
             </g>
           </g>
@@ -522,10 +564,10 @@ table.split td.no { color: var(--ink-3); }
         <li><span class="sw own"></span>The team's agent, running on the platform</li>
         <li><span class="sw frozen"></span>The team's agent, frozen in storage</li>
         <li><span class="sw"></span>Provided by the platform</li>
-        <li><span class="sw planned"></span>Outside the platform, or not connected yet</li>
+        <li><span class="sw planned"></span>Outside the platform</li>
         <li><span class="sw tbd"></span>To be defined</li>
       </ul>
-      <figcaption><b>Figure 1.</b> Components and the paths between them. A team's side holds no credentials for the agent runtime and never names it. Everything that happens to an agent is decided by the agent lifecycle manager and carried out by the runtime's control plane. The authentication check at the manager's door is still to be defined; today it accepts any caller inside the cluster.</figcaption>
+      <figcaption><b>Figure 1.</b> Components and the paths between them. A team's side holds no credentials for the agent runtime and never names it. Everything that happens to an agent is decided by the agent lifecycle manager and carried out by the runtime's control plane. An agent's own calls to outside services leave through the egress gateway, which adds the team's key so the agent never holds it. The authentication check at the manager's door is still to be defined; today it accepts any caller inside the cluster.</figcaption>
     </figure>
 
     <div class="views">
@@ -557,7 +599,7 @@ table.split td.no { color: var(--ink-3); }
 
     <figure>
       <div class="plate">
-        <svg viewBox="0 0 1240 662" role="img" aria-label="Lifecycle of one refund request in six phases. One: a request starts the team's workflow. Two: the workflow asks the agent to review the case; the agent lifecycle manager creates the agent and wakes it, the runtime restores it onto host A in about 50 milliseconds, the work is delivered through the router, and the answer flows back up to the workflow. Three: the agent lifecycle manager runs a 30 second idle countdown and then freezes the agent; the runtime saves its memory in about 130 milliseconds and frees the host. Four: the workflow waits 17 hours for sign-off while nothing runs and no compute is held. Five: the manager approves, the workflow asks again, the platform wakes the agent onto host B with its memory intact, and the refund is issued. Six: the workflow completes, its agent is released, and the platform removes it.">
+        <svg viewBox="0 0 1240 662" role="img" aria-label="Lifecycle of one refund request in six phases. One: a request starts the team's workflow. Two: the workflow asks the agent to review the case; the agent lifecycle manager creates the agent and wakes it, the runtime restores it onto host A in about 65 milliseconds, the work is delivered through the router, and the answer flows back up to the workflow. Three: the agent lifecycle manager runs a 30 second idle countdown and then freezes the agent; the runtime saves its memory in about 300 milliseconds and frees the host. Four: the workflow waits 17 hours for sign-off while nothing runs and no compute is held. Five: the manager approves, the workflow asks again, the workflow pays the refund itself, and the platform wakes the agent onto host B with its memory intact to write to the customer. Six: the workflow completes, its agent is released, and the platform removes it.">
           <defs>
             <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
           </defs>
@@ -597,7 +639,7 @@ table.split td.no { color: var(--ink-3); }
           <rect x="216" y="124" width="92" height="46" rx="7" class="d-card"/>
           <text x="226" y="143" class="d-s">Refund</text><text x="226" y="159" class="d-s">request</text>
           <rect x="424" y="108" width="126" height="62" rx="7" class="d-card"/>
-          <text x="435" y="127" class="d-s">Agent recommends</text><text x="435" y="143" class="d-s">a $480 refund;</text><text x="435" y="159" class="d-s">needs sign-off</text>
+          <text x="435" y="127" class="d-s">Agent recommends</text><text x="435" y="143" class="d-s">approving; $480</text><text x="435" y="159" class="d-s">needs sign-off</text>
           <rect x="824" y="124" width="104" height="46" rx="7" class="d-card"/>
           <text x="836" y="143" class="d-s">Manager</text><text x="836" y="159" class="d-s">approves</text>
           <rect x="942" y="124" width="108" height="46" rx="7" class="d-card"/>
@@ -614,7 +656,7 @@ table.split td.no { color: var(--ink-3); }
           <rect x="540" y="226.5" width="294" height="21" class="d-frozen"/>
           <text x="386" y="241" text-anchor="middle" class="d-on-own">under review</text>
           <text x="640" y="241" text-anchor="middle" class="d-s c-own">waiting for sign-off</text>
-          <text x="959" y="241" text-anchor="middle" class="d-on-own">issuing the refund</text>
+          <text x="959" y="241" text-anchor="middle" class="d-on-own">paying out, then notifying</text>
           <circle cx="1084" cy="237" r="6.5" class="d-team-end"/>
           <text x="1097" y="241" class="d-l">complete</text>
 
@@ -658,9 +700,9 @@ table.split td.no { color: var(--ink-3); }
           <rect x="962" y="409" width="56" height="18" rx="9" class="d-pill"/><text x="990" y="422" text-anchor="middle" class="d-m">router</text>
           <text x="746" y="422" text-anchor="middle" class="d-p d-halo">nothing running</text>
 
-          <line x1="356" y1="440" x2="356" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="364" y="465" class="d-m">≈ 50 ms</text>
-          <line x1="628" y1="440" x2="628" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="636" y="465" class="d-m">≈ 130 ms</text>
-          <line x1="872" y1="440" x2="872" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="880" y="465" class="d-m">≈ 50 ms</text>
+          <line x1="356" y1="440" x2="356" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="364" y="465" class="d-m">≈ 65 ms</text>
+          <line x1="628" y1="440" x2="628" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="636" y="465" class="d-m">≈ 300 ms</text>
+          <line x1="872" y1="440" x2="872" y2="495" class="d-arrow" marker-end="url(#ah2)"/><text x="880" y="465" class="d-m">≈ 65 ms</text>
           <line x1="1104" y1="440" x2="1104" y2="495" class="d-arrow" marker-end="url(#ah2)"/>
 
           <!-- row 5: the agent's state -->
@@ -696,7 +738,7 @@ table.split td.no { color: var(--ink-3); }
         <li><span class="sw wfsolid"></span>Agent lifecycle manager</li>
         <li><span class="sw rt"></span>Agent runtime acting</li>
       </ul>
-      <figcaption><b>Figure 2.</b> One refund request across a 17-hour wait. The team's workflow issues two asks and nothing else. The create, the wakes, the idle countdown, the freeze and the removal all come from the platform. The 17 hours is illustrative; in the test run the wait was about a minute. Wake and freeze times are medians of four measured cycles on the local build.</figcaption>
+      <figcaption><b>Figure 2.</b> One refund request across a 17-hour wait. The team's workflow sends the agent two asks and pays the refund itself. The create, the wakes, the idle countdown, the freeze and the removal all come from the platform. The 17 hours is illustrative; in the test run the wait was about a minute. Wake and freeze times are medians from the local build, over nine wakes and three freezes.</figcaption>
     </figure>
 
     <div class="cols">
@@ -708,12 +750,186 @@ table.split td.no { color: var(--ink-3); }
       <div>
         <span class="num">B</span>
         <h3>The agent occupies a machine only while working</h3>
-        <p>About 50 ms to wake and about 130 ms to freeze. Between pieces of work it is a file in storage, and the host it used is free for another agent.</p>
+        <p>About 65 ms to wake and about 300 ms to freeze. Between pieces of work it is a file in storage, and the host it used is free for another agent.</p>
       </div>
       <div>
         <span class="num">C</span>
         <h3>Memory comes back whole, on any host</h3>
-        <p>The second ask sends no order details. The agent woke from storage and issued the right refund from what it remembered of the first.</p>
+        <p>The second ask sends no order details. The agent woke from storage and wrote to the customer about the right item and amount, from what it remembered of the first.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FIGURE 3 ============================ -->
+  <section id="cardinality">
+    <div class="sec-head">
+      <span class="kicker">Cardinality</span>
+      <h2>What is shared, and what each request gets</h2>
+      <p>An example: four instances of the refund workflow, each calling its own agent instance. Agents are per workflow instance because state and memory are never reused across workflow instances. A bar spanning the columns is <em>shared</em> by all four; a box within a column belongs to <em>that instance alone</em>.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <svg viewBox="0 0 1240 624" role="img" aria-label="How many of each thing exist while four refund requests are in flight, each at a different point in its life. One agent version, refund-investigator, exists once and every agent instance is a copy of it. Each request has exactly one workflow instance, one lifecycle record and one agent instance. A record holds one entry per ask: one for requests 1001 and 1002, two for requests 1003 and 1004. Request 1001's agent is running and holds a slot on host A. Request 1002's agent is frozen and holds no slot. Request 1003's agent is running and holds a slot on host B. Request 1004 has finished: its workflow is complete, its record is closed and its agent has been removed. The two sandbox hosts are shared by every agent and each has one slot free.">
+          <defs>
+            <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- guides -->
+          <line x1="206" y1="20" x2="206" y2="612" class="d-rule-2"/>
+          <line x1="460" y1="20" x2="460" y2="88" class="d-rule"/><line x1="460" y1="162" x2="460" y2="500" class="d-rule"/>
+          <line x1="714" y1="20" x2="714" y2="88" class="d-rule"/><line x1="714" y1="162" x2="714" y2="500" class="d-rule"/>
+          <line x1="968" y1="20" x2="968" y2="88" class="d-rule"/><line x1="968" y1="162" x2="968" y2="500" class="d-rule"/>
+          <line x1="16" y1="88" x2="1224" y2="88" class="d-rule-2"/>
+          <line x1="16" y1="162" x2="1224" y2="162" class="d-rule"/>
+          <line x1="16" y1="232" x2="1224" y2="232" class="d-rule"/>
+          <line x1="16" y1="306" x2="1224" y2="306" class="d-rule"/>
+          <line x1="16" y1="420" x2="1224" y2="420" class="d-rule"/>
+          <line x1="16" y1="500" x2="1224" y2="500" class="d-rule"/>
+
+          <!-- column headers: four requests, each at a different point in its life -->
+          <text x="218" y="38" class="d-m">01</text><text x="218" y="57" class="d-h">Refund 1001</text><text x="218" y="75" class="d-m">agent on its first ask</text>
+          <text x="472" y="38" class="d-m">02</text><text x="472" y="57" class="d-h">Refund 1002</text><text x="472" y="75" class="d-m">waiting for a sign-off</text>
+          <text x="726" y="38" class="d-m">03</text><text x="726" y="57" class="d-h">Refund 1003</text><text x="726" y="75" class="d-m">agent on its second ask</text>
+          <text x="980" y="38" class="d-m">04</text><text x="980" y="57" class="d-h">Refund 1004</text><text x="980" y="75" class="d-m">finished</text>
+
+          <!-- row labels: the thing, and how many of it -->
+          <text x="16" y="121" class="d-h c-own">Agent version</text><text x="16" y="139" class="d-p">one per deployment</text>
+          <text x="16" y="193" class="d-h">Business request</text><text x="16" y="211" class="d-p">one per customer case</text>
+          <text x="16" y="265" class="d-h c-own">Workflow instance</text><text x="16" y="283" class="d-p">one per request</text>
+          <text x="16" y="341" class="d-h c-wf">Lifecycle record</text><text x="16" y="359" class="d-p">one per agent instance</text>
+          <text x="16" y="385" class="d-h c-wf">Asks</text><text x="16" y="403" class="d-p">many per agent, in turn</text>
+          <text x="16" y="455" class="d-h c-own">Agent instance</text><text x="16" y="473" class="d-p">one per workflow instance</text>
+          <text x="16" y="553" class="d-h c-rt">Sandbox hosts</text><text x="16" y="571" class="d-p">shared by every agent</text><text x="16" y="589" class="d-m">2 in the local build</text>
+
+          <!-- row 1: the agent version exists once and spans every request -->
+          <rect x="218" y="104" width="988" height="42" rx="8" class="d-own-tint"/>
+          <text x="234" y="130" class="d-h">refund-investigator</text>
+          <text x="382" y="130" class="d-m">version c1d64f8960</text>
+          <text x="1190" y="130" text-anchor="end" class="d-p">One image and one starting snapshot. Holds no customer data.</text>
+
+          <!-- Refund 1001: agent on its first ask -->
+          <line x1="254" y1="216" x2="254" y2="246" class="d-arrow"/>
+          <line x1="254" y1="290" x2="254" y2="320" class="d-arrow"/>
+          <line x1="254" y1="404" x2="254" y2="434" class="d-arrow"/>
+          <line x1="431" y1="146" x2="431" y2="433" class="d-arrow d-dash" marker-end="url(#ah3)"/>
+          <text x="431" y="272" text-anchor="middle" class="d-m d-halo">copy</text>
+          <rect x="218" y="176" width="196" height="40" rx="7" class="d-card"/>
+          <text x="230" y="200" class="d-s">Refund request 1001</text>
+          <rect x="218" y="246" width="196" height="44" rx="6" class="d-own"/>
+          <text x="230" y="264" class="d-on-own">refund-1001</text><text x="230" y="280" class="d-on-own" style="font-weight:400">under review</text>
+          <rect x="218" y="320" width="196" height="84" rx="6" class="d-chip-wf"/>
+          <text x="230" y="339" class="d-l c-wf">handing over work</text><text x="402" y="339" text-anchor="end" class="d-m">1 ask</text>
+          <rect x="228" y="348" width="176" height="22" rx="5" class="d-pill"/>
+          <text x="238" y="363" class="d-s">review</text><text x="396" y="363" text-anchor="end" class="d-m">running</text>
+          <rect x="218" y="434" width="230" height="50" rx="6" class="d-own"/>
+          <text x="230" y="454" class="d-on-own">running on host A</text><text x="230" y="471" class="d-on-own" style="font:400 10px var(--f-mono)">refund-1001-refund-investigator</text>
+          <line x1="254" y1="484" x2="254" y2="559" class="d-arrow" marker-end="url(#ah3)"/>
+          <text x="264" y="519" class="d-l">holds one slot</text>
+
+          <!-- Refund 1002: waiting for a sign-off -->
+          <line x1="508" y1="216" x2="508" y2="246" class="d-arrow"/>
+          <line x1="508" y1="290" x2="508" y2="320" class="d-arrow"/>
+          <line x1="508" y1="404" x2="508" y2="434" class="d-arrow"/>
+          <line x1="685" y1="146" x2="685" y2="433" class="d-arrow d-dash" marker-end="url(#ah3)"/>
+          <text x="685" y="272" text-anchor="middle" class="d-m d-halo">copy</text>
+          <rect x="472" y="176" width="196" height="40" rx="7" class="d-card"/>
+          <text x="484" y="200" class="d-s">Refund request 1002</text>
+          <rect x="472" y="246" width="196" height="44" rx="6" class="d-frozen"/>
+          <text x="484" y="264" class="d-l c-own">refund-1002</text><text x="484" y="280" class="d-s c-own">waiting for sign-off</text>
+          <rect x="472" y="320" width="196" height="84" rx="6" class="d-chip-wf"/>
+          <text x="484" y="339" class="d-l c-wf">holding it frozen</text><text x="656" y="339" text-anchor="end" class="d-m">1 ask</text>
+          <rect x="482" y="348" width="176" height="22" rx="5" class="d-pill"/>
+          <text x="492" y="363" class="d-s">review</text><text x="650" y="363" text-anchor="end" class="d-m">done</text>
+          <rect x="472" y="434" width="230" height="50" rx="6" class="d-frozen"/>
+          <text x="484" y="454" class="d-l c-own">frozen in storage</text><text x="484" y="471" class="d-m c-own" style="font-size:10px">refund-1002-refund-investigator</text>
+          <text x="472" y="519" class="d-p">holds no slot while frozen</text>
+
+          <!-- Refund 1003: agent on its second ask -->
+          <line x1="762" y1="216" x2="762" y2="246" class="d-arrow"/>
+          <line x1="762" y1="290" x2="762" y2="320" class="d-arrow"/>
+          <line x1="762" y1="404" x2="762" y2="434" class="d-arrow"/>
+          <line x1="939" y1="146" x2="939" y2="433" class="d-arrow d-dash" marker-end="url(#ah3)"/>
+          <text x="939" y="272" text-anchor="middle" class="d-m d-halo">copy</text>
+          <rect x="726" y="176" width="196" height="40" rx="7" class="d-card"/>
+          <text x="738" y="200" class="d-s">Refund request 1003</text>
+          <rect x="726" y="246" width="196" height="44" rx="6" class="d-own"/>
+          <text x="738" y="264" class="d-on-own">refund-1003</text><text x="738" y="280" class="d-on-own" style="font-weight:400">writing to the customer</text>
+          <rect x="726" y="320" width="196" height="84" rx="6" class="d-chip-wf"/>
+          <text x="738" y="339" class="d-l c-wf">handing over work</text><text x="910" y="339" text-anchor="end" class="d-m">2 asks</text>
+          <rect x="736" y="348" width="176" height="22" rx="5" class="d-pill"/>
+          <text x="746" y="363" class="d-s">review</text><text x="904" y="363" text-anchor="end" class="d-m">done</text>
+          <rect x="736" y="374" width="176" height="22" rx="5" class="d-pill"/>
+          <text x="746" y="389" class="d-s">write message</text><text x="904" y="389" text-anchor="end" class="d-m">running</text>
+          <rect x="726" y="434" width="230" height="50" rx="6" class="d-own"/>
+          <text x="738" y="454" class="d-on-own">running on host B</text><text x="738" y="471" class="d-on-own" style="font:400 10px var(--f-mono)">refund-1003-refund-investigator</text>
+          <line x1="762" y1="484" x2="762" y2="559" class="d-arrow" marker-end="url(#ah3)"/>
+          <text x="772" y="519" class="d-l">holds one slot</text>
+
+          <!-- Refund 1004: finished -->
+          <line x1="1016" y1="216" x2="1016" y2="246" class="d-arrow d-dash"/>
+          <line x1="1016" y1="290" x2="1016" y2="320" class="d-arrow d-dash"/>
+          <line x1="1016" y1="404" x2="1016" y2="434" class="d-arrow d-dash"/>
+          <line x1="1193" y1="146" x2="1193" y2="433" class="d-arrow d-dash" marker-end="url(#ah3)"/>
+          <text x="1193" y="272" text-anchor="middle" class="d-m d-halo">copy</text>
+          <rect x="980" y="176" width="196" height="40" rx="7" class="d-card"/>
+          <text x="992" y="200" class="d-s">Refund request 1004</text>
+          <rect x="980" y="246" width="196" height="44" rx="6" class="d-slot"/>
+          <text x="992" y="264" class="d-l c-mute">refund-1004</text><text x="992" y="280" class="d-p">complete</text>
+          <rect x="980" y="320" width="196" height="84" rx="6" class="d-slot"/>
+          <text x="992" y="339" class="d-l c-mute">closed</text><text x="1164" y="339" text-anchor="end" class="d-m">2 asks</text>
+          <rect x="990" y="348" width="176" height="22" rx="5" class="d-pill"/>
+          <text x="1000" y="363" class="d-s">review</text><text x="1158" y="363" text-anchor="end" class="d-m">done</text>
+          <rect x="990" y="374" width="176" height="22" rx="5" class="d-pill"/>
+          <text x="1000" y="389" class="d-s">write message</text><text x="1158" y="389" text-anchor="end" class="d-m">done</text>
+          <rect x="980" y="434" width="230" height="50" rx="6" class="d-slot"/>
+          <text x="992" y="454" class="d-l c-mute">removed</text><text x="992" y="471" class="d-m" style="font-size:10px">refund-1004-refund-investigator</text>
+          <text x="980" y="519" class="d-p">holds no slot</text>
+
+          <!-- last row: the hosts exist once and are shared -->
+          <rect x="218" y="530" width="988" height="78" rx="9" class="d-band-rt"/>
+          <rect x="226" y="538" width="464" height="62" rx="7" class="d-card"/>
+          <text x="678" y="553" text-anchor="end" class="d-m">host A</text>
+          <rect x="734" y="538" width="464" height="62" rx="7" class="d-card"/>
+          <text x="1186" y="553" text-anchor="end" class="d-m">host B</text>
+          <rect x="236" y="560" width="190" height="30" rx="6" class="d-own"/>
+          <text x="331" y="579" text-anchor="middle" class="d-on-own">refund-1001's agent</text>
+          <rect x="490" y="560" width="190" height="30" rx="6" class="d-slot"/>
+          <text x="585" y="579" text-anchor="middle" class="d-p">free</text>
+          <rect x="744" y="560" width="190" height="30" rx="6" class="d-own"/>
+          <text x="839" y="579" text-anchor="middle" class="d-on-own">refund-1003's agent</text>
+          <rect x="998" y="560" width="190" height="30" rx="6" class="d-slot"/>
+          <text x="1093" y="579" text-anchor="middle" class="d-p">free</text>
+          <line x1="254" y1="530" x2="254" y2="559" class="d-arrow" marker-end="url(#ah3)"/>
+          <line x1="762" y1="530" x2="762" y2="559" class="d-arrow" marker-end="url(#ah3)"/>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><span class="sw team"></span>The team's agent version, deployed once</li>
+        <li><span class="sw own"></span>Running: a workflow instance or an agent</li>
+        <li><span class="sw frozen"></span>Waiting workflow instance; frozen agent</li>
+        <li><span class="sw wf"></span>Agent lifecycle manager's record</li>
+        <li><span class="sw rt"></span>Agent runtime's hosts</li>
+        <li><span class="sw planned"></span>Ended, removed or free</li>
+      </ul>
+      <figcaption><b>Figure 3.</b> The agent version and the sandbox hosts exist once and are shared by every request. Everything between them exists once per workflow instance, and each record gains one entry per ask. An agent holds a slot on a host only while it is running. The four requests and their states are an illustration; names, identifiers and the two hosts are those of the local build.</figcaption>
+    </figure>
+
+    <div class="cols">
+      <div>
+        <span class="num">A</span>
+        <h3>Deployed once, copied for each workflow instance</h3>
+        <p>An agent version is one image and one starting snapshot. Every agent instance is a copy of it with a memory of its own. The version itself never holds a customer's data.</p>
+      </div>
+      <div>
+        <span class="num">B</span>
+        <h3>One agent and one record per workflow instance</h3>
+        <p>An agent is identified by the workflow instance's id joined with the agent's name. A workflow that handles many customers in a single run therefore sends them all to one agent, unless it gives each a different name.</p>
+      </div>
+      <div>
+        <span class="num">C</span>
+        <h3>Hosts are shared, and held only while running</h3>
+        <p>A running agent holds one slot and a frozen one holds none. The slots needed follow the work in progress at that moment, not the number of requests that are open.</p>
       </div>
     </div>
   </section>
@@ -735,7 +951,8 @@ table.split td.no { color: var(--ink-3); }
           <li><b>Clean-up.</b> When a workflow ends, whether it completes, fails or is cancelled, the agents it used are removed.</li>
           <li><b>Durability.</b> Each agent's state and pending work are recorded, so a restart of the lifecycle manager loses nothing and a retried request does not repeat the work.</li>
           <li><b>A check at deploy.</b> Every new agent version is started, frozen and woken before it is accepted. One that shares identity between copies, or loses its memory, is rejected.</li>
-          <li><b>Isolation.</b> Each agent runs in its own sandbox, and its outbound calls are blocked unless a rule allows them.</li>
+          <li><b>Isolation.</b> Each agent runs in its own sandbox and can call only the outside addresses its version declared.</li>
+          <li><b>Keys kept out of agents.</b> A key an agent needs for an outside service is added to its calls on their way out. The agent never holds it, so it cannot leak it or carry it into a snapshot.</li>
         </ul>
       </div>
       <div>
@@ -743,13 +960,17 @@ table.split td.no { color: var(--ink-3); }
         <ul>
           <li><b>The business process.</b> Its steps, their order and its waits, including waiting for a person, written as their own workflow.</li>
           <li><b>The workflow engine.</b> Their choice, and theirs to run. Temporal has a ready-made connector; any other engine calls the same API.</li>
-          <li><b>The agent's logic.</b> What it does with a message, and what it chooses to remember.</li>
+          <li><b>The agent's logic.</b> What it does with a message, what it remembers, and which framework and model it uses. The example is a LangGraph agent on an OpenAI model.</li>
           <li><b>The agent's packaging.</b> Any language or tool in a container, as long as it answers the platform's four web addresses. A Python library does that for them today, and a wrapper does the same for any command-line tool.</li>
-          <li><b>Its outside connections.</b> Which services the agent needs to reach. Access is closed by default and opened per agent.</li>
+          <li><b>Its outside connections.</b> Which services the agent needs to reach, and the keys for them. Access is closed by default; the team declares what its agent needs when it deploys.</li>
         </ul>
       </div>
     </div>
   </section>
+
+  </div>
+
+  <div class="panel" id="panel-team">
 
   <!-- ============================ CODE: THE TEAM ============================ -->
   <section id="code">
@@ -818,9 +1039,9 @@ table.split td.no { color: var(--ink-3); }
   <span class="j-k">"id"</span>: <span class="j-s">"refund-1001-refund-investigator-1"</span>,
   <span class="j-k">"input"</span>: {
     <span class="j-k">"task"</span>: <span class="j-s">"review"</span>,
-    <span class="j-k">"order_id"</span>: <span class="j-s">"refund-1001"</span>,
+    <span class="j-k">"order_id"</span>: <span class="j-s">"A-1002"</span>,
     <span class="j-k">"amount"</span>: <span class="j-n">480</span>,
-    <span class="j-k">"reason"</span>: <span class="j-s">"arrived broken"</span>
+    <span class="j-k">"reason"</span>: <span class="j-s">"it stopped working after two days"</span>
   }
 }</pre></div>
           <div class="jbox"><div class="jhead"><span>Response</span><span class="ok">202 Accepted</span></div><pre>{
@@ -845,12 +1066,11 @@ table.split td.no { color: var(--ink-3); }
   <span class="j-k">"id"</span>: <span class="j-s">"refund-1001-refund-investigator-1"</span>,
   <span class="j-k">"status"</span>: <span class="j-s">"done"</span>,
   <span class="j-k">"output"</span>: {
-    <span class="j-k">"recommendation"</span>: <span class="j-s">"refund in full"</span>,
-    <span class="j-k">"amount"</span>: <span class="j-n">480</span>,
-    <span class="j-k">"needs_approval"</span>: <span class="j-l">true</span>
+    <span class="j-k">"recommendation"</span>: <span class="j-s">"approve"</span>,
+    <span class="j-k">"reasons"</span>: <span class="j-s">"Delivered 6 days ago and reported faulty."</span>
   },
   <span class="j-k">"error"</span>: <span class="j-s">""</span>,
-  <span class="j-k">"progress"</span>: <span class="j-s">"checking the refund policy"</span>
+  <span class="j-k">"progress"</span>: <span class="j-s">"investigating the request"</span>
 }</pre></div>
         </div>
       </article>
@@ -858,67 +1078,133 @@ table.split td.no { color: var(--ink-3); }
       </div>
     </details>
 
+    <figure>
+      <h3 class="fig-title">The agent loop</h3>
+      <div class="plate">
+        <svg viewBox="0 0 1240 372" role="img" aria-label="The example agent's reasoning loop. A message arrives and goes to a step named think, where the OpenAI model reads the conversation. The model either answers, and the answer goes back to the caller, or asks for a tool. The tools step runs look_up_order or refund_history and returns the result to think. Calls to the model leave through the platform's gateway, which adds the key. The conversation is kept in the agent's memory.">
+          <defs>
+            <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- what stays in the agent's memory -->
+          <rect x="470" y="124" width="300" height="218" rx="12" class="d-teambox"/>
+          <text x="620" y="362" text-anchor="middle" class="d-p">The conversation so far stays in the agent's memory, so it survives a freeze.</text>
+
+          <!-- the model, outside the platform -->
+          <rect x="500" y="16" width="240" height="56" rx="8" class="d-ext"/>
+          <text x="620" y="40" text-anchor="middle" class="d-h">OpenAI model</text>
+          <text x="620" y="58" text-anchor="middle" class="d-p">outside the platform</text>
+          <line x1="620" y1="72" x2="620" y2="140" class="d-arrow" marker-start="url(#ah4)" marker-end="url(#ah4)"/>
+          <rect x="540" y="96" width="160" height="20" rx="10" class="d-pill"/>
+          <text x="620" y="110" text-anchor="middle" class="d-m">gateway adds the key</text>
+
+          <!-- in -->
+          <rect x="130" y="146" width="220" height="52" rx="7" class="d-card"/>
+          <text x="146" y="168" class="d-h">A message arrives</text>
+          <text x="146" y="186" class="d-p">review, or write message</text>
+          <line x1="350" y1="172" x2="499" y2="172" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="410" y="164" text-anchor="middle" class="d-l">start</text>
+
+          <!-- think -->
+          <rect x="500" y="140" width="240" height="64" rx="8" class="d-own"/>
+          <text x="620" y="167" text-anchor="middle" class="d-on-own">think</text>
+          <text x="620" y="186" text-anchor="middle" class="d-on-own" style="font-weight:400">the model answers, or asks for a tool</text>
+
+          <!-- tools -->
+          <line x1="580" y1="204" x2="580" y2="261" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="572" y="237" text-anchor="end" class="d-l">asks for a tool</text>
+          <line x1="660" y1="262" x2="660" y2="205" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="668" y="237" class="d-l">the result</text>
+          <rect x="500" y="262" width="240" height="64" rx="8" class="d-own"/>
+          <text x="620" y="289" text-anchor="middle" class="d-on-own">tools</text>
+          <text x="620" y="308" text-anchor="middle" class="d-on-own" style="font:400 10.5px var(--f-mono)">look_up_order · refund_history</text>
+
+          <!-- out -->
+          <line x1="740" y1="172" x2="889" y2="172" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="830" y="164" text-anchor="middle" class="d-l">answers</text>
+          <rect x="890" y="146" width="220" height="52" rx="7" class="d-card"/>
+          <text x="906" y="168" class="d-h">The answer goes back</text>
+          <text x="906" y="186" class="d-p">a recommendation, or a message</text>
+        </svg>
+      </div>
+      <figcaption><b>Figure 4.</b> The example agent's reasoning loop, built with LangGraph in <code>agent.py</code>. The model either answers or asks for a tool, and a tool's result goes back to the model. This shape is the team's choice. The platform sees only a message going in and an answer coming out.</figcaption>
+    </figure>
+
     <article class="codecard c-agent">
       <div class="rail">
         <span class="own-tag t-own">Solution team</span>
         <h3>The agent</h3>
-        <p class="path">examples/<wbr>refunds/<wbr>agent/<wbr>agent.py<br>lines 11–55 and 69–70</p>
+        <p class="path">examples/<wbr>refunds/<wbr>agent/<wbr>agent.py<br>lines 61–88, 91–119 and 124–125</p>
         <ul>
-          <li>One function. It is given a message and returns an answer.</li>
-          <li>The first marked line registers it; the last starts it. Everything between is the team's own logic.</li>
-          <li>What it learns goes in <code>ctx.memory</code>. The refund task reads back what the review stored, even after a freeze.</li>
+          <li>A small LangGraph loop on an OpenAI model: think, use a tool, think again. The framework and the model are the team's choice.</li>
+          <li>One function, registered with <code>@agent.on_message</code>, is given each message and returns an answer. The last line starts it.</li>
+          <li>The conversation is kept in the process's memory. The second task sends no order details and still gets the right answer, even after a freeze.</li>
+          <li>The API key in the code is a placeholder. The platform adds the real one to calls on their way to the model.</li>
           <li>They implement no web API. This team uses the platform's Python library, which answers the platform's calls and runs this function when work arrives. The reference above shows what it answers.</li>
         </ul>
       </div>
       <div class="code" tabindex="0" role="region" aria-label="Excerpt from examples/refunds/agent/agent.py"><div class="codeinner">
-<div class="row"><span class="ln">11</span><span class="lc"><span class="tk-k">import</span> time</span></div>
-<div class="row"><span class="ln">12</span><span class="lc"></span></div>
-<div class="row"><span class="ln">13</span><span class="lc"><span class="tk-k">from</span> platform_agent <span class="tk-k">import</span> Agent</span></div>
-<div class="row"><span class="ln">14</span><span class="lc"></span></div>
-<div class="row"><span class="ln">15</span><span class="lc">APPROVAL_LIMIT = 200  <span class="tk-c"># refunds above this need a manager's sign-off</span></span></div>
-<div class="row"><span class="ln">16</span><span class="lc"></span></div>
-<div class="row"><span class="ln">17</span><span class="lc">agent = Agent()</span></div>
-<div class="row"><span class="ln">18</span><span class="lc"></span></div>
-<div class="row"><span class="ln">19</span><span class="lc"></span></div>
-<div class="row hl"><span class="ln">20</span><span class="lc"><span class="tk-d">@agent.on_message</span></span></div>
-<div class="row"><span class="ln">21</span><span class="lc"><span class="tk-k">def</span> handle(message, ctx):</span></div>
-<div class="row"><span class="ln">22</span><span class="lc">    task = message[<span class="tk-s">"task"</span>]</span></div>
-<div class="row"><span class="ln">23</span><span class="lc"></span></div>
-<div class="row"><span class="ln">24</span><span class="lc">    <span class="tk-k">if</span> task == <span class="tk-s">"review"</span>:</span></div>
-<div class="row"><span class="ln">25</span><span class="lc">        ctx.progress(<span class="tk-s">"reading the order"</span>)</span></div>
-<div class="row"><span class="ln">26</span><span class="lc">        time.sleep(2)</span></div>
-<div class="row"><span class="ln">27</span><span class="lc">        ctx.progress(<span class="tk-s">"checking the refund policy"</span>)</span></div>
-<div class="row"><span class="ln">28</span><span class="lc">        time.sleep(2)</span></div>
-<div class="row"><span class="ln">29</span><span class="lc">        <span class="tk-c"># Remembered for later tasks on this case.</span></span></div>
-<div class="row hl"><span class="ln">30</span><span class="lc">        ctx.memory[<span class="tk-s">"case"</span>] = {</span></div>
-<div class="row"><span class="ln">31</span><span class="lc">            <span class="tk-s">"order_id"</span>: message[<span class="tk-s">"order_id"</span>],</span></div>
-<div class="row"><span class="ln">32</span><span class="lc">            <span class="tk-s">"amount"</span>: message[<span class="tk-s">"amount"</span>],</span></div>
-<div class="row"><span class="ln">33</span><span class="lc">            <span class="tk-s">"reason"</span>: message[<span class="tk-s">"reason"</span>],</span></div>
-<div class="row"><span class="ln">34</span><span class="lc">        }</span></div>
-<div class="row"><span class="ln">35</span><span class="lc">        <span class="tk-k">return</span> {</span></div>
-<div class="row"><span class="ln">36</span><span class="lc">            <span class="tk-s">"recommendation"</span>: <span class="tk-s">"refund in full"</span>,</span></div>
-<div class="row"><span class="ln">37</span><span class="lc">            <span class="tk-s">"amount"</span>: message[<span class="tk-s">"amount"</span>],</span></div>
-<div class="row"><span class="ln">38</span><span class="lc">            <span class="tk-s">"needs_approval"</span>: message[<span class="tk-s">"amount"</span>] &gt; APPROVAL_LIMIT,</span></div>
-<div class="row"><span class="ln">39</span><span class="lc">            <span class="tk-s">"summary"</span>: <span class="tk-s">f"Order {message['order_id']}: {message['reason']}. Policy allows a full refund."</span>,</span></div>
-<div class="row"><span class="ln">40</span><span class="lc">        }</span></div>
-<div class="row"><span class="ln">41</span><span class="lc"></span></div>
-<div class="row"><span class="ln">42</span><span class="lc">    <span class="tk-c"># Every task below relies on what "review" left in memory.</span></span></div>
-<div class="row hl"><span class="ln">43</span><span class="lc">    case = ctx.memory.get(<span class="tk-s">"case"</span>)</span></div>
-<div class="row"><span class="ln">44</span><span class="lc">    <span class="tk-k">if</span> case <span class="tk-k">is</span> <span class="tk-k">None</span>:</span></div>
-<div class="row"><span class="ln">45</span><span class="lc">        <span class="tk-k">raise</span> RuntimeError(<span class="tk-s">"asked to act on a case this agent has not reviewed"</span>)</span></div>
-<div class="row"><span class="ln">46</span><span class="lc"></span></div>
-<div class="row"><span class="ln">47</span><span class="lc">    <span class="tk-k">if</span> task == <span class="tk-s">"issue_refund"</span>:</span></div>
-<div class="row"><span class="ln">48</span><span class="lc">        ctx.progress(<span class="tk-s">"issuing the refund"</span>)</span></div>
-<div class="row"><span class="ln">49</span><span class="lc">        time.sleep(2)</span></div>
-<div class="row"><span class="ln">50</span><span class="lc">        <span class="tk-k">return</span> {</span></div>
-<div class="row"><span class="ln">51</span><span class="lc">            <span class="tk-s">"refunded"</span>: case[<span class="tk-s">"amount"</span>],</span></div>
-<div class="row"><span class="ln">52</span><span class="lc">            <span class="tk-s">"order_id"</span>: case[<span class="tk-s">"order_id"</span>],</span></div>
-<div class="row"><span class="ln">53</span><span class="lc">            <span class="tk-s">"message_to_customer"</span>: <span class="tk-s">f"Your refund of ${case['amount']} for order {case['order_id']} is on its way."</span>,</span></div>
-<div class="row"><span class="ln">54</span><span class="lc">            <span class="tk-s">"handled_by"</span>: ctx.instance_id,</span></div>
-<div class="row"><span class="ln">55</span><span class="lc">        }</span></div>
+<div class="row"><span class="ln">61</span><span class="lc">TOOLS = [look_up_order, refund_history]</span></div>
+<div class="row"><span class="ln">62</span><span class="lc"><span class="tk-c"># The key is a placeholder. The platform replaces it on the way out.</span></span></div>
+<div class="row"><span class="ln">63</span><span class="lc">MODEL = ChatOpenAI(</span></div>
+<div class="row hl"><span class="ln">64</span><span class="lc">    model=os.environ.get(<span class="tk-s">"OPENAI_MODEL"</span>, <span class="tk-s">"gpt-5.4-mini"</span>), api_key=<span class="tk-s">"added-by-the-platform"</span></span></div>
+<div class="row"><span class="ln">65</span><span class="lc">).bind_tools(TOOLS)</span></div>
+<div class="row"><span class="ln">66</span><span class="lc"></span></div>
+<div class="row"><span class="ln">67</span><span class="lc"></span></div>
+<div class="row"><span class="ln">68</span><span class="lc"><span class="tk-k">def</span> think(state: MessagesState) -&gt; dict:</span></div>
+<div class="row"><span class="ln">69</span><span class="lc"><span class="tk-c">    """One turn of the model: it either answers or asks for a tool."""</span></span></div>
+<div class="row"><span class="ln">70</span><span class="lc">    <span class="tk-k">return</span> {<span class="tk-s">"messages"</span>: [MODEL.invoke([(<span class="tk-s">"system"</span>, INSTRUCTIONS), *state[<span class="tk-s">"messages"</span>]])]}</span></div>
+<div class="row"><span class="ln">71</span><span class="lc"></span></div>
+<div class="row"><span class="ln">72</span><span class="lc"></span></div>
+<div class="row"><span class="ln">73</span><span class="lc"><span class="tk-c"># The agent's reasoning loop: think, use a tool if the model asked for one, think again.</span></span></div>
+<div class="row"><span class="ln">74</span><span class="lc">builder = StateGraph(MessagesState)</span></div>
+<div class="row"><span class="ln">75</span><span class="lc">builder.add_node(<span class="tk-s">"think"</span>, think)</span></div>
+<div class="row"><span class="ln">76</span><span class="lc">builder.add_node(<span class="tk-s">"tools"</span>, ToolNode(TOOLS))</span></div>
+<div class="row"><span class="ln">77</span><span class="lc">builder.add_edge(START, <span class="tk-s">"think"</span>)</span></div>
+<div class="row"><span class="ln">78</span><span class="lc">builder.add_conditional_edges(<span class="tk-s">"think"</span>, tools_condition)</span></div>
+<div class="row"><span class="ln">79</span><span class="lc">builder.add_edge(<span class="tk-s">"tools"</span>, <span class="tk-s">"think"</span>)</span></div>
+<div class="row"><span class="ln">80</span><span class="lc"><span class="tk-c"># The conversation lives in this process's memory and nowhere else.</span></span></div>
+<div class="row hl"><span class="ln">81</span><span class="lc">GRAPH = builder.compile(checkpointer=InMemorySaver())</span></div>
+<div class="row"><span class="ln">82</span><span class="lc">CASE = {<span class="tk-s">"configurable"</span>: {<span class="tk-s">"thread_id"</span>: <span class="tk-s">"case"</span>}}</span></div>
+<div class="row"><span class="ln">83</span><span class="lc"></span></div>
+<div class="row"><span class="ln">84</span><span class="lc"></span></div>
+<div class="row"><span class="ln">85</span><span class="lc"><span class="tk-k">def</span> say(text: str) -&gt; str:</span></div>
+<div class="row"><span class="ln">86</span><span class="lc"><span class="tk-c">    """Adds a message to the case's conversation and returns the agent's reply."""</span></span></div>
+<div class="row"><span class="ln">87</span><span class="lc">    result = GRAPH.invoke({<span class="tk-s">"messages"</span>: [(<span class="tk-s">"user"</span>, text)]}, CASE)</span></div>
+<div class="row"><span class="ln">88</span><span class="lc">    <span class="tk-k">return</span> str(result[<span class="tk-s">"messages"</span>][-1].text).strip()</span></div>
 <div class="row gap"><span class="ln">⋮</span><span class="lc"></span></div>
-<div class="row"><span class="ln">69</span><span class="lc"><span class="tk-k">if</span> __name__ == <span class="tk-s">"__main__"</span>:</span></div>
-<div class="row hl"><span class="ln">70</span><span class="lc">    agent.serve()</span></div>
+<div class="row"><span class="ln">91</span><span class="lc">agent = Agent()</span></div>
+<div class="row"><span class="ln">92</span><span class="lc"></span></div>
+<div class="row"><span class="ln">93</span><span class="lc"></span></div>
+<div class="row hl"><span class="ln">94</span><span class="lc"><span class="tk-d">@agent.on_message</span></span></div>
+<div class="row"><span class="ln">95</span><span class="lc"><span class="tk-k">def</span> handle(message, ctx):</span></div>
+<div class="row"><span class="ln">96</span><span class="lc">    task = message[<span class="tk-s">"task"</span>]</span></div>
+<div class="row"><span class="ln">97</span><span class="lc"></span></div>
+<div class="row"><span class="ln">98</span><span class="lc">    <span class="tk-k">if</span> task == <span class="tk-s">"review"</span>:</span></div>
+<div class="row"><span class="ln">99</span><span class="lc">        ctx.progress(<span class="tk-s">"investigating the request"</span>)</span></div>
+<div class="row"><span class="ln">100</span><span class="lc">        reply = say(</span></div>
+<div class="row"><span class="ln">101</span><span class="lc">            <span class="tk-s">f"Review this refund request. Order: {message['order_id']}. "</span></span></div>
+<div class="row"><span class="ln">102</span><span class="lc">            <span class="tk-s">f"Amount claimed: ${message['amount']}. The customer's reason: {message['reason']}"</span></span></div>
+<div class="row"><span class="ln">103</span><span class="lc">        )</span></div>
+<div class="row"><span class="ln">104</span><span class="lc">        found = re.search(<span class="tk-s">r"RECOMMENDATION:\s*(approve|reject|unsure)"</span>, reply, re.IGNORECASE)</span></div>
+<div class="row"><span class="ln">105</span><span class="lc">        <span class="tk-k">return</span> {</span></div>
+<div class="row"><span class="ln">106</span><span class="lc">            <span class="tk-c"># Anything the agent did not state clearly goes to a person.</span></span></div>
+<div class="row"><span class="ln">107</span><span class="lc">            <span class="tk-s">"recommendation"</span>: found.group(1).lower() <span class="tk-k">if</span> found <span class="tk-k">else</span> <span class="tk-s">"unsure"</span>,</span></div>
+<div class="row"><span class="ln">108</span><span class="lc">            <span class="tk-s">"reasons"</span>: re.sub(<span class="tk-s">r"\s*RECOMMENDATION:.*"</span>, <span class="tk-s">""</span>, reply, flags=re.IGNORECASE | re.DOTALL).strip(),</span></div>
+<div class="row"><span class="ln">109</span><span class="lc">        }</span></div>
+<div class="row"><span class="ln">110</span><span class="lc"></span></div>
+<div class="row"><span class="ln">111</span><span class="lc">    <span class="tk-k">if</span> task == <span class="tk-s">"write_message"</span>:</span></div>
+<div class="row"><span class="ln">112</span><span class="lc">        <span class="tk-c"># No order details arrive with this task: the agent remembers the case.</span></span></div>
+<div class="row"><span class="ln">113</span><span class="lc">        <span class="tk-k">if</span> <span class="tk-k">not</span> GRAPH.get_state(CASE).values.get(<span class="tk-s">"messages"</span>):</span></div>
+<div class="row"><span class="ln">114</span><span class="lc">            <span class="tk-k">raise</span> RuntimeError(<span class="tk-s">"asked to write about a case this agent has not reviewed"</span>)</span></div>
+<div class="row"><span class="ln">115</span><span class="lc">        ctx.progress(<span class="tk-s">"writing to the customer"</span>)</span></div>
+<div class="row"><span class="ln">116</span><span class="lc">        <span class="tk-k">return</span> {<span class="tk-s">"message_to_customer"</span>: say(</span></div>
+<div class="row"><span class="ln">117</span><span class="lc">            <span class="tk-s">f"The decision on this request is final: {message['decision']}. Write the short message "</span></span></div>
+<div class="row"><span class="ln">118</span><span class="lc">            <span class="tk-s">"to send the customer. Reply with the message only."</span></span></div>
+<div class="row"><span class="ln">119</span><span class="lc">        )}</span></div>
+<div class="row gap"><span class="ln">⋮</span><span class="lc"></span></div>
+<div class="row"><span class="ln">124</span><span class="lc"><span class="tk-k">if</span> __name__ == <span class="tk-s">"__main__"</span>:</span></div>
+<div class="row hl"><span class="ln">125</span><span class="lc">    agent.serve()</span></div>
       </div></div>
     </article>
 
@@ -926,38 +1212,45 @@ table.split td.no { color: var(--ink-3); }
       <div class="rail">
         <span class="own-tag t-own">Solution team</span>
         <h3>The business workflow</h3>
-        <p class="path">examples/<wbr>refunds/<wbr>workflow/<wbr>workflow.py<br>lines 53–76</p>
+        <p class="path">examples/<wbr>refunds/<wbr>workflow/<wbr>workflow.py<br>lines 60–89</p>
         <ul>
           <li>The steps of a refund, in business terms, on the team's own engine.</li>
           <li>The marked lines are every contact with the platform: name an agent, ask it for work.</li>
-          <li>Line 65 can wait for days. Nothing here tells anyone to free the agent meanwhile.</li>
+          <li>The agent advises. Who must sign off, and paying the refund, stay in the workflow.</li>
+          <li>Line 73 can wait for days. Nothing here tells anyone to free the agent meanwhile.</li>
         </ul>
       </div>
       <div class="code" tabindex="0" role="region" aria-label="Excerpt from examples/refunds/workflow/workflow.py"><div class="codeinner">
-<div class="row"><span class="ln">53</span><span class="lc"><span class="tk-d">@workflow.run</span></span></div>
-<div class="row"><span class="ln">54</span><span class="lc"><span class="tk-k">async</span> <span class="tk-k">def</span> run(self, request: RefundInput) -&gt; RefundStatus:</span></div>
-<div class="row"><span class="ln">55</span><span class="lc">    status = self._status</span></div>
-<div class="row hl"><span class="ln">56</span><span class="lc">    investigator = agent(<span class="tk-s">"refund-investigator"</span>)</span></div>
-<div class="row"><span class="ln">57</span><span class="lc"></span></div>
-<div class="row"><span class="ln">58</span><span class="lc">    status.stage = <span class="tk-s">"under review"</span></span></div>
-<div class="row hl"><span class="ln">59</span><span class="lc">    status.finding = <span class="tk-k">await</span> investigator.ask({</span></div>
-<div class="row"><span class="ln">60</span><span class="lc">        <span class="tk-s">"task"</span>: <span class="tk-s">"review"</span>, <span class="tk-s">"order_id"</span>: request.order_id, <span class="tk-s">"amount"</span>: request.amount, <span class="tk-s">"reason"</span>: request.reason,</span></div>
-<div class="row"><span class="ln">61</span><span class="lc">    })</span></div>
-<div class="row"><span class="ln">62</span><span class="lc"></span></div>
-<div class="row"><span class="ln">63</span><span class="lc">    <span class="tk-k">if</span> status.finding[<span class="tk-s">"needs_approval"</span>]:</span></div>
-<div class="row"><span class="ln">64</span><span class="lc">        status.stage = <span class="tk-s">"waiting for sign-off"</span></span></div>
-<div class="row"><span class="ln">65</span><span class="lc">        <span class="tk-k">await</span> workflow.wait_condition(<span class="tk-k">lambda</span>: self._decision <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span>)</span></div>
-<div class="row"><span class="ln">66</span><span class="lc">        <span class="tk-k">if</span> <span class="tk-k">not</span> self._decision:</span></div>
-<div class="row"><span class="ln">67</span><span class="lc">            status.stage = <span class="tk-s">"explaining the rejection"</span></span></div>
-<div class="row hl"><span class="ln">68</span><span class="lc">            status.outcome = <span class="tk-k">await</span> investigator.ask({<span class="tk-s">"task"</span>: <span class="tk-s">"explain_rejection"</span>})</span></div>
-<div class="row"><span class="ln">69</span><span class="lc">            status.stage = <span class="tk-s">"closed: rejected"</span></span></div>
-<div class="row"><span class="ln">70</span><span class="lc">            <span class="tk-k">return</span> status</span></div>
-<div class="row"><span class="ln">71</span><span class="lc"></span></div>
-<div class="row"><span class="ln">72</span><span class="lc">    status.stage = <span class="tk-s">"issuing the refund"</span></span></div>
-<div class="row"><span class="ln">73</span><span class="lc">    <span class="tk-c"># No order details are passed here: the agent remembers the case.</span></span></div>
-<div class="row hl"><span class="ln">74</span><span class="lc">    status.outcome = <span class="tk-k">await</span> investigator.ask({<span class="tk-s">"task"</span>: <span class="tk-s">"issue_refund"</span>})</span></div>
-<div class="row"><span class="ln">75</span><span class="lc">    status.stage = <span class="tk-s">"closed: refunded"</span></span></div>
-<div class="row"><span class="ln">76</span><span class="lc">    <span class="tk-k">return</span> status</span></div>
+<div class="row"><span class="ln">60</span><span class="lc"><span class="tk-d">@workflow.run</span></span></div>
+<div class="row"><span class="ln">61</span><span class="lc"><span class="tk-k">async</span> <span class="tk-k">def</span> run(self, request: RefundInput) -&gt; RefundStatus:</span></div>
+<div class="row"><span class="ln">62</span><span class="lc">    status = self._status</span></div>
+<div class="row hl"><span class="ln">63</span><span class="lc">    investigator = agent(<span class="tk-s">"refund-investigator"</span>)</span></div>
+<div class="row"><span class="ln">64</span><span class="lc"></span></div>
+<div class="row"><span class="ln">65</span><span class="lc">    status.stage = <span class="tk-s">"under review"</span></span></div>
+<div class="row hl"><span class="ln">66</span><span class="lc">    status.finding = <span class="tk-k">await</span> investigator.ask({</span></div>
+<div class="row"><span class="ln">67</span><span class="lc">        <span class="tk-s">"task"</span>: <span class="tk-s">"review"</span>, <span class="tk-s">"order_id"</span>: request.order_id, <span class="tk-s">"amount"</span>: request.amount, <span class="tk-s">"reason"</span>: request.reason,</span></div>
+<div class="row"><span class="ln">68</span><span class="lc">    })</span></div>
+<div class="row"><span class="ln">69</span><span class="lc"></span></div>
+<div class="row"><span class="ln">70</span><span class="lc">    approved = status.finding[<span class="tk-s">"recommendation"</span>] == <span class="tk-s">"approve"</span></span></div>
+<div class="row"><span class="ln">71</span><span class="lc">    <span class="tk-k">if</span> <span class="tk-k">not</span> approved <span class="tk-k">or</span> request.amount &gt; APPROVAL_LIMIT:</span></div>
+<div class="row"><span class="ln">72</span><span class="lc">        status.stage = <span class="tk-s">"waiting for sign-off"</span></span></div>
+<div class="row"><span class="ln">73</span><span class="lc">        <span class="tk-k">await</span> workflow.wait_condition(<span class="tk-k">lambda</span>: self._decision <span class="tk-k">is</span> <span class="tk-k">not</span> <span class="tk-k">None</span>)</span></div>
+<div class="row"><span class="ln">74</span><span class="lc">        approved = self._decision</span></div>
+<div class="row"><span class="ln">75</span><span class="lc">    <span class="tk-k">else</span>:</span></div>
+<div class="row"><span class="ln">76</span><span class="lc">        status.decided_by = <span class="tk-s">"policy: the agent approved and the amount is within the limit"</span></span></div>
+<div class="row"><span class="ln">77</span><span class="lc"></span></div>
+<div class="row"><span class="ln">78</span><span class="lc">    <span class="tk-k">if</span> approved:</span></div>
+<div class="row"><span class="ln">79</span><span class="lc">        status.stage = <span class="tk-s">"issuing the refund"</span></span></div>
+<div class="row"><span class="ln">80</span><span class="lc">        status.refund = <span class="tk-k">await</span> workflow.execute_activity(</span></div>
+<div class="row"><span class="ln">81</span><span class="lc">            <span class="tk-s">"issue_refund"</span>, request, start_to_close_timeout=timedelta(seconds=30))</span></div>
+<div class="row"><span class="ln">82</span><span class="lc"></span></div>
+<div class="row"><span class="ln">83</span><span class="lc">    status.stage = <span class="tk-s">"writing to the customer"</span></span></div>
+<div class="row"><span class="ln">84</span><span class="lc">    <span class="tk-c"># No order details are passed here: the agent remembers the case.</span></span></div>
+<div class="row hl"><span class="ln">85</span><span class="lc">    reply = <span class="tk-k">await</span> investigator.ask({</span></div>
+<div class="row"><span class="ln">86</span><span class="lc">        <span class="tk-s">"task"</span>: <span class="tk-s">"write_message"</span>, <span class="tk-s">"decision"</span>: <span class="tk-s">"refund approved"</span> <span class="tk-k">if</span> approved <span class="tk-k">else</span> <span class="tk-s">"refund refused"</span>})</span></div>
+<div class="row"><span class="ln">87</span><span class="lc">    status.message_to_customer = reply[<span class="tk-s">"message_to_customer"</span>]</span></div>
+<div class="row"><span class="ln">88</span><span class="lc">    status.stage = <span class="tk-s">"closed: refunded"</span> <span class="tk-k">if</span> approved <span class="tk-k">else</span> <span class="tk-s">"closed: refused"</span></span></div>
+<div class="row"><span class="ln">89</span><span class="lc">    <span class="tk-k">return</span> status</span></div>
       </div></div>
     </article>
 
@@ -968,24 +1261,31 @@ table.split td.no { color: var(--ink-3); }
         <p class="path">worker.py, agent.conf, and one command</p>
         <ul>
           <li>One marked line in their worker adds the platform's connector and the clean-up when a workflow ends.</li>
-          <li>Four settings name the agent, its team and its size.</li>
+          <li>The settings name the agent, its team and its size, the one outside address it may call, and the secret the platform adds to those calls.</li>
           <li>One command builds the agent, deploys it, and runs the freeze test.</li>
         </ul>
       </div>
       <div class="code" tabindex="0" role="region" aria-label="Excerpts from the team's worker and settings"><div class="codeinner">
 <div class="row tag"><span class="ln"></span><span class="lc">examples/refunds/workflow/worker.py</span></div>
-<div class="row"><span class="ln">17</span><span class="lc">worker = Worker(</span></div>
-<div class="row"><span class="ln">18</span><span class="lc">    client,</span></div>
-<div class="row"><span class="ln">19</span><span class="lc">    task_queue=<span class="tk-s">"refunds"</span>,</span></div>
-<div class="row"><span class="ln">20</span><span class="lc">    workflows=[RefundRequest],</span></div>
-<div class="row"><span class="ln">21</span><span class="lc">    <span class="tk-c"># Everything the platform adds: the `agent(...)` connector and clean-up.</span></span></div>
-<div class="row hl"><span class="ln">22</span><span class="lc">    **platform_worker_options(team=<span class="tk-s">"refunds"</span>),</span></div>
-<div class="row"><span class="ln">23</span><span class="lc">)</span></div>
+<div class="row"><span class="ln">17</span><span class="lc">client = <span class="tk-k">await</span> Client.connect(os.environ.get(<span class="tk-s">"TEMPORAL_ADDRESS"</span>, <span class="tk-s">"temporal.team-refunds.svc:7233"</span>))</span></div>
+<div class="row"><span class="ln">18</span><span class="lc"><span class="tk-c"># Everything the platform adds: the `agent(...)` connector and clean-up.</span></span></div>
+<div class="row hl"><span class="ln">19</span><span class="lc">platform = platform_worker_options(team=<span class="tk-s">"refunds"</span>)</span></div>
+<div class="row"><span class="ln">20</span><span class="lc">worker = Worker(</span></div>
+<div class="row"><span class="ln">21</span><span class="lc">    client,</span></div>
+<div class="row"><span class="ln">22</span><span class="lc">    task_queue=<span class="tk-s">"refunds"</span>,</span></div>
+<div class="row"><span class="ln">23</span><span class="lc">    workflows=[RefundRequest],</span></div>
+<div class="row"><span class="ln">24</span><span class="lc">    activities=[issue_refund, *platform[<span class="tk-s">"activities"</span>]],</span></div>
+<div class="row"><span class="ln">25</span><span class="lc">    interceptors=platform[<span class="tk-s">"interceptors"</span>],</span></div>
+<div class="row"><span class="ln">26</span><span class="lc">)</span></div>
 <div class="row tag"><span class="ln"></span><span class="lc">examples/refunds/agent/agent.conf</span></div>
 <div class="row"><span class="ln">2</span><span class="lc">NAME=refund-investigator</span></div>
 <div class="row"><span class="ln">3</span><span class="lc">TEAM=refunds</span></div>
 <div class="row"><span class="ln">4</span><span class="lc">CPU_MILLICORES=500</span></div>
-<div class="row"><span class="ln">5</span><span class="lc">MEMORY_MB=256</span></div>
+<div class="row"><span class="ln">5</span><span class="lc">MEMORY_MB=384</span></div>
+<div class="row"><span class="ln">6</span><span class="lc"><span class="tk-c"># The one outside address this agent may call, and the secret the platform</span></span></div>
+<div class="row"><span class="ln">7</span><span class="lc"><span class="tk-c"># adds to those calls. The secret lives in the team's namespace, not in the agent.</span></span></div>
+<div class="row"><span class="ln">8</span><span class="lc">OUTBOUND_HOST=api.openai.com</span></div>
+<div class="row"><span class="ln">9</span><span class="lc">OUTBOUND_SECRET=openai/api-key</span></div>
 <div class="row tag"><span class="ln"></span><span class="lc">in a terminal</span></div>
 <div class="row"><span class="ln">$</span><span class="lc">scripts/deploy-agent.sh examples/refunds/agent</span></div>
       </div></div>
@@ -993,12 +1293,147 @@ table.split td.no { color: var(--ink-3); }
 
   </section>
 
+  </div>
+
+  <div class="panel" id="panel-platform">
+
+  <!-- ============================ INNER WORKINGS ============================ -->
+  <section id="inner">
+    <div class="sec-head">
+      <span class="kicker">Inner workings</span>
+      <h2>One durable record per agent</h2>
+      <p>Every agent has a record in the platform's private Temporal. The record holds the asks waiting for that agent, hands them over one at a time, keeps each answer, and is the only place that decides to wake or freeze the agent.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <svg viewBox="0 0 1240 424" role="img" aria-label="One agent's lifecycle record, a single durable workflow in the platform's private Temporal. The record's id is the workflow's id joined with the agent's name: refund-1001 plus refund-investigator gives refund-1001-refund-investigator, one agent and one record. The team's workflow sends asks, which join a list inside the record and are handed to the agent oldest first, one at a time. The record moves the agent through its states. Created: registered only, with the runtime command CreateActor. On the first ask it becomes Running, with ResumeActor. When the answer is collected it enters the idle countdown, a 30 second timer, still awake. If another ask arrives during the countdown it goes back to Running with no wake needed. When time is up it becomes Frozen, with SuspendActor, its memory in storage. The next ask wakes it back to Running. A release leads to Removed, with DeleteActor.">
+          <defs>
+            <marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- the caller -->
+          <g transform="translate(0 48)">
+          <rect x="16" y="150" width="160" height="56" rx="8" class="d-own-tint"/>
+          <text x="30" y="174" class="d-h">Team's workflow</text>
+          <text x="30" y="192" class="d-m">id: refund-1001</text>
+          </g>
+
+          <!-- the record: one durable workflow per agent -->
+          <rect x="216" y="30" width="1008" height="378" rx="11" class="d-band-wf"/>
+          <text x="232" y="54" class="d-cap c-wf">ONE AGENT'S LIFECYCLE RECORD</text>
+          <text x="1208" y="54" text-anchor="end" class="d-prod c-wf">one durable workflow in the platform's private Temporal</text>
+
+          <!-- what identifies the agent, and so this record -->
+          <text x="232" y="92" class="d-l">Its id</text>
+          <rect x="284" y="74" width="104" height="26" rx="6" class="d-own-tint"/>
+          <text x="336" y="91" text-anchor="middle" class="d-m c-ink">refund-1001</text>
+          <text x="396" y="92" class="d-p">the workflow's id</text>
+          <text x="514" y="93" text-anchor="middle" class="d-h">+</text>
+          <rect x="534" y="74" width="148" height="26" rx="6" class="d-own-tint"/>
+          <text x="608" y="91" text-anchor="middle" class="d-m c-ink">refund-investigator</text>
+          <text x="690" y="92" class="d-p">the agent's name</text>
+          <text x="802" y="93" text-anchor="middle" class="d-h">=</text>
+          <rect x="822" y="74" width="222" height="26" rx="6" class="d-card"/>
+          <text x="933" y="91" text-anchor="middle" class="d-m c-ink">refund-1001-refund-investigator</text>
+          <text x="1052" y="92" class="d-p">one agent, one record</text>
+
+          <g transform="translate(0 48)">
+          <!-- its list of asks -->
+          <rect x="232" y="70" width="160" height="276" rx="8" class="d-card"/>
+          <text x="246" y="94" class="d-h">Asks</text>
+          <text x="246" y="112" class="d-p">oldest first,</text><text x="246" y="128" class="d-p">one at a time</text>
+          <rect x="242" y="142" width="140" height="22" rx="5" class="d-pill"/>
+          <text x="252" y="157" class="d-s">ask 1</text><text x="374" y="157" text-anchor="end" class="d-m">done</text>
+          <rect x="242" y="168" width="140" height="22" rx="5" class="d-pill"/>
+          <text x="252" y="183" class="d-s">ask 2</text><text x="374" y="183" text-anchor="end" class="d-m">running</text>
+          <rect x="242" y="194" width="140" height="22" rx="5" class="d-pill"/>
+          <text x="252" y="209" class="d-s">ask 3</text><text x="374" y="209" text-anchor="end" class="d-m">queued</text>
+          <rect x="242" y="220" width="140" height="22" rx="5" class="d-pill"/>
+          <text x="252" y="235" class="d-s">ask 4</text><text x="374" y="235" text-anchor="end" class="d-m">queued</text>
+          <text x="246" y="272" class="d-p">A repeated id</text><text x="246" y="288" class="d-p">is ignored.</text>
+          <text x="246" y="312" class="d-p">Answers are</text><text x="246" y="328" class="d-p">kept here.</text>
+
+          <!-- the agent's states, and the runtime command that enters each -->
+          <rect x="428" y="110" width="156" height="76" rx="8" class="d-frozen"/>
+          <text x="442" y="134" class="d-h">Created</text><text x="442" y="152" class="d-p">registered only</text><text x="442" y="172" class="d-m c-rt">CreateActor</text>
+          <rect x="636" y="110" width="156" height="76" rx="8" class="d-own"/>
+          <text x="650" y="134" class="d-on-own" style="font-size:13.5px">Running</text><text x="650" y="152" class="d-on-own" style="font-weight:400">working on an ask</text><text x="650" y="172" class="d-on-own" style="font:400 10.5px var(--f-mono)">ResumeActor</text>
+          <rect x="844" y="110" width="156" height="76" rx="8" class="d-own"/>
+          <text x="858" y="134" class="d-on-own" style="font-size:13.5px">Idle countdown</text><text x="858" y="152" class="d-on-own" style="font-weight:400">awake, no work</text><text x="858" y="172" class="d-on-own" style="font:400 10.5px var(--f-mono)">30 s timer</text>
+          <rect x="1052" y="110" width="156" height="76" rx="8" class="d-frozen"/>
+          <text x="1066" y="134" class="d-h">Frozen</text><text x="1066" y="152" class="d-p">memory in storage</text><text x="1066" y="172" class="d-m c-rt">SuspendActor</text>
+          <rect x="1052" y="290" width="156" height="56" rx="8" class="d-slot"/>
+          <text x="1066" y="314" class="d-h">Removed</text><text x="1066" y="334" class="d-m c-rt">DeleteActor</text>
+
+          <!-- transitions -->
+          <line x1="584" y1="148" x2="635" y2="148" class="d-arrow" marker-end="url(#ah5)"/>
+          <text x="610" y="100" text-anchor="middle" class="d-l">first ask</text>
+          <line x1="792" y1="148" x2="843" y2="148" class="d-arrow" marker-end="url(#ah5)"/>
+          <text x="818" y="100" text-anchor="middle" class="d-l">answer collected</text>
+          <line x1="1000" y1="148" x2="1051" y2="148" class="d-arrow" marker-end="url(#ah5)"/>
+          <text x="1026" y="100" text-anchor="middle" class="d-l">time is up</text>
+          <polyline points="880,186 880,214 756,214 756,187" class="d-arrow" marker-end="url(#ah5)"/>
+          <text x="818" y="232" text-anchor="middle" class="d-l">next ask: no wake needed</text>
+          <polyline points="1076,186 1076,262 680,262 680,187" class="d-arrow" marker-end="url(#ah5)"/>
+          <text x="878" y="280" text-anchor="middle" class="d-l">next ask: wake</text>
+          <line x1="1170" y1="186" x2="1170" y2="289" class="d-arrow" marker-end="url(#ah5)"/>
+          <text x="1162" y="244" text-anchor="end" class="d-l">release</text>
+
+          <!-- drawn last so the record's fill does not cover it -->
+          <line x1="176" y1="178" x2="231" y2="178" class="d-arrow" marker-end="url(#ah5)"/>
+          <text x="204" y="170" text-anchor="middle" class="d-l">ask</text>
+          </g>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><span class="sw own"></span>The agent holds a slot on a host</li>
+        <li><span class="sw frozen"></span>The agent exists and holds no slot</li>
+        <li><span class="sw planned"></span>The agent is gone</li>
+        <li><span class="sw wf"></span>Agent lifecycle manager's record</li>
+      </ul>
+      <figcaption><b>Figure 5.</b> An agent is identified by the workflow's id joined with the agent's name, so a workflow always reaches the same agent and the same record, however often its worker restarts. Below that, the states one agent moves through, and the runtime command that enters each. The record is a single durable workflow that lives as long as the agent does, so its list of asks and its countdown survive a restart of the lifecycle manager. A release is sent when the team's workflow ends; the agent is then removed once any queued asks have finished.</figcaption>
+    </figure>
+
+    <div class="tablewrap">
+      <table class="split">
+        <thead><tr><th>Step</th><th>Triggered by</th><th>Runtime command</th><th>What happens</th><th>Holds a slot</th></tr></thead>
+        <tbody>
+          <tr><td class="yes">Create</td><td>A workflow instance's first ask</td><td><code>CreateActor</code></td><td>The agent is registered from the current version and its outbound rules are set. Nothing runs yet.</td><td class="no">No</td></tr>
+          <tr><td class="yes">Wake</td><td>An ask, when the agent is not running</td><td><code>ResumeActor</code></td><td>Restored onto a free host: from the version's starting snapshot the first time, from its own saved memory after that. About 65 ms.</td><td class="yes">Yes</td></tr>
+          <tr><td class="yes">Work</td><td>Straight after the wake</td><td class="no">None</td><td>The ask is handed over through the router and the answer collected. One ask at a time, up to an hour each.</td><td class="yes">Yes</td></tr>
+          <tr><td class="yes">Idle countdown</td><td>The answer is collected and nothing is queued</td><td class="no">None</td><td>A 30-second timer, adjustable per agent. A new ask cancels it; a fresh one starts when that ask finishes.</td><td class="yes">Yes</td></tr>
+          <tr><td class="yes">Freeze</td><td>The countdown runs out</td><td><code>SuspendActor</code></td><td>Memory is saved to storage and the host is freed. About 300 ms.</td><td class="no">No</td></tr>
+          <tr><td class="yes">Remove</td><td>The team's workflow ends, for any reason</td><td><code>DeleteActor</code></td><td>Queued asks finish first, then the agent and its saved memory are deleted.</td><td class="no">No</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cols">
+      <div>
+        <span class="num">A</span>
+        <h3>The queue belongs to the platform</h3>
+        <p>Asks wait in the record, not in the agent. An agent that is frozen can still be sent work, and an ask that is waiting survives the loss of the agent's host.</p>
+      </div>
+      <div>
+        <span class="num">B</span>
+        <h3>Creating is not starting</h3>
+        <p>A created agent costs nothing until its first ask wakes it. A frozen one is a file in storage that comes back with its memory, on whichever host is free.</p>
+      </div>
+      <div>
+        <span class="num">C</span>
+        <h3>Two less common paths</h3>
+        <p>An agent left frozen for seven days is removed. An agent that crashed is rolled back to its last saved state before the next wake, losing what it learned since.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ============================ CODE: THE PLATFORM ============================ -->
   <section id="platform-code">
     <div class="sec-head">
       <span class="kicker">Code · the platform's side</span>
       <h2>What the platform does so they don't have to</h2>
-      <p>Highlights from the three pieces behind those few lines: the lifecycle manager that decides when agents wake and sleep, the agent construct a workflow calls, and the agent adapter that fits a team's function to the platform. All excerpts are from the repository, unedited.</p>
+      <p>Highlights from the three pieces behind a team's few lines: the lifecycle manager that decides when agents wake and sleep, the agent construct a workflow calls, and the agent adapter that fits a team's function to the platform. All excerpts are from the repository, unedited.</p>
     </div>
 
     <article class="codecard c-wf">
@@ -1136,6 +1571,16 @@ table.split td.no { color: var(--ink-3); }
 
   </section>
 
+  </div>
 
-  <footer>Timings from Jaeger traces of the runtime's control plane, local kind cluster, November 2026 · wake 45–55 ms, freeze to storage 104–138 ms, four cycles each.</footer>
+  <footer>Timings from Jaeger traces of the runtime's control plane, local kind cluster, November 2026 · wake 52–140 ms over nine wakes, freeze to storage 214–340 ms over three freezes.</footer>
 </div>
+<script>
+// Optional: after switching tabs, bring the top of the new tab into view.
+document.querySelectorAll(".tab-radio").forEach(function (radio) {
+  radio.addEventListener("change", function () {
+    var top = document.getElementById("tabs-top");
+    if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView();
+  });
+});
+</script>

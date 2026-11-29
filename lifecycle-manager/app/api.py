@@ -45,11 +45,19 @@ class Ask(BaseModel):
     input: Any = None
 
 
+class Outbound(BaseModel):
+    host: str = Field(pattern=r"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+                      description="An outside address the agent may call over HTTPS")
+    secret: str = Field(default="", pattern=r"^([a-z0-9-]+/[A-Za-z0-9._-]+)?$",
+                        description="'name/key' of a secret in the team's namespace, sent as the Authorization header")
+
+
 class DeployVersion(BaseModel):
     image: str
     cpu_millicores: int = Field(default=500, ge=50, le=8000)
     memory_mb: int = Field(default=256, ge=64, le=16384)
     command: list[str] | None = None
+    outbound: list[Outbound] = Field(default_factory=list, max_length=8)
 
 
 def agent_id(owner: str, name: str) -> str:
@@ -151,7 +159,7 @@ def build(temporal: Client, cfg: substrate.Config) -> FastAPI:
             raise HTTPException(422, "team and kind must be lowercase letters, digits and hyphens")
         try:
             result = await definitions.deploy(cfg, team, kind, req.image, req.cpu_millicores, req.memory_mb,
-                                              req.command)
+                                              req.command, [o.model_dump() for o in req.outbound])
         except definitions.DeployError as err:
             raise HTTPException(422, str(err)) from err
         return dataclasses.asdict(result)

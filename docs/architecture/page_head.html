@@ -89,6 +89,8 @@ figure { margin: 0; display: flex; flex-direction: column; gap: 14px; }
 .plate svg { display: block; width: 100%; min-width: 1040px; height: auto; }
 figcaption { font-size: 14.5px; color: var(--ink-2); max-width: 82ch; }
 figcaption b { color: var(--ink); font-weight: 600; }
+figcaption code { font: 500 13px var(--f-mono); color: var(--ink); }
+.fig-title { font: 600 22px/1.2 var(--f-serif); margin: 0; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--ink-2); }
 .legend li { display: flex; align-items: center; gap: 9px; }
@@ -330,4 +332,31 @@ table.split td.no { color: var(--ink-3); }
 .apifold[open] > summary { border-bottom: 1px solid var(--line); border-radius: 16px 16px 0 0; }
 .apifold > .apidoc { padding: 20px 22px 22px; }
 .apifold .apidoc-head { padding-top: 0; }
+
+/* ---------- tabs ---------- */
+.tab-radio { position: absolute; opacity: 0; pointer-events: none; }
+#tabs-top { height: 0; margin-bottom: -72px; }
+.tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; margin: -36px 0; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line-strong); overflow-x: auto; }
+.tabs label { cursor: pointer; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 16px; border: 1px solid transparent; border-radius: 10px; color: var(--ink-2); }
+.tabs label b { font: 600 15px/1.2 var(--f-sans); }
+.tabs label span { font: 400 12px/1.2 var(--f-mono); color: var(--ink-3); }
+.tabs label:hover { background: var(--panel); }
+#tab-overview:checked ~ .tabs label[for="tab-overview"],
+#tab-team:checked ~ .tabs label[for="tab-team"],
+#tab-platform:checked ~ .tabs label[for="tab-platform"] { background: var(--panel); border-color: var(--line-strong); color: var(--ink); box-shadow: inset 0 -2px 0 var(--wf-solid); }
+#tab-overview:focus-visible ~ .tabs label[for="tab-overview"],
+#tab-team:focus-visible ~ .tabs label[for="tab-team"],
+#tab-platform:focus-visible ~ .tabs label[for="tab-platform"] { outline: 2px solid var(--wf); outline-offset: 2px; }
+.panel { display: none; flex-direction: column; gap: 72px; min-width: 0; }
+#tab-overview:checked ~ #panel-overview,
+#tab-team:checked ~ #panel-team,
+#tab-platform:checked ~ #panel-platform { display: flex; }
+@media (max-width: 760px) {
+  .tabs label span { display: none; }
+  .panel { gap: 56px; }
+}
+@media print {
+  .tabs { display: none; }
+  .panel { display: flex; }
+}
 </style>

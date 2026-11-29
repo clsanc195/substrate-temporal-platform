@@ -67,8 +67,11 @@ finding = await investigator.ask({"task": "review", ...})
 
 await workflow.wait_condition(lambda: self._decision is not None)   # hours or days
 
-await investigator.ask({"task": "issue_refund"})    # the agent remembers the case
+await investigator.ask({"task": "write_message", ...})    # the agent remembers the case
 ```
+
+What happens inside the function is the team's business. The example agent is a small LangGraph loop on
+an OpenAI model; the library does not care.
 
 There is no create, wake, freeze or delete in either. While the workflow waits for a decision the
 platform freezes the agent; on the next `ask` it wakes it. When the workflow ends, for any reason,
@@ -94,10 +97,10 @@ Interactive documentation is at `/docs` on the lifecycle manager (`make ui`, the
 | `lifecycle-manager/app/api.py` | The agent lifecycle manager's HTTP API. |
 | `lifecycle-manager/app/lifecycle.py` | One durable record per agent: wake on work, idle countdown, freeze, remove. |
 | `lifecycle-manager/app/activities.py`, `substrate.py` | The calls to Substrate and to the agent. |
-| `lifecycle-manager/app/definitions.py` | Deploying an agent version, and the freeze test. |
+| `lifecycle-manager/app/definitions.py` | Deploying an agent version, its outbound rules, and the freeze test. |
 | `sdk/platform_agent` | Agent-side library, standard library only. Includes a wrapper for command-line tools. |
 | `sdk/platform_sdk` | Workflow-side SDK: an engine-neutral client and a Temporal connector. |
-| `examples/refunds/agent` | A team's agent. |
+| `examples/refunds/agent` | A team's agent: LangGraph on an OpenAI model. |
 | `examples/refunds/workflow` | A team's business workflow and worker. |
 | `examples/refunds/deploy` | What that team runs: their Temporal and their worker. |
 | `deploy/`, `scripts/` | Platform manifests and deploy commands. |
@@ -107,26 +110,36 @@ Interactive documentation is at `/docs` on the lifecycle manager (`make ui`, the
 
 Docker (16 GB memory or more), `kubectl`, `make`, and Go 1.27+. The platform code is all Python and
 runs in containers; Go is needed only to build Substrate's installer and its `kubectl ate` plugin.
+The example agent calls an OpenAI model, so it needs an OpenAI API key.
 
 ## Run it
 
 ```bash
 make up          # cluster + Substrate + platform + example team; about 15 minutes the first time
+make openai-key  # store the team's OpenAI key; reads OPENAI_API_KEY from your environment or a .env file
 make ui          # port-forward every UI
 ```
 
 Then, as the refunds team:
 
 ```bash
-make refund ID=refund-1001 AMOUNT=480    # starts their workflow; the agent reviews the case
-make refund-status ID=refund-1001        # "waiting for sign-off"
+make refund ID=refund-1001               # order A-1002, $480: the agent investigates and recommends
+make refund-status ID=refund-1001        # its recommendation and reasons; "waiting for sign-off"
 make agents                              # running now; frozen about 30 seconds later
-make approve ID=refund-1001 BY=dana      # the agent wakes, remembers the case, issues the refund
+make approve ID=refund-1001 BY=dana      # the workflow pays; the agent wakes and writes to the customer from memory
 make agents                              # empty: the workflow ended, so its agent was removed
 ```
 
-Amounts of 200 or less need no sign-off. `make reject` takes the other branch. `make help` lists
-every target.
+The agent only advises. The workflow sends a request to a manager when it is over $200 or the agent
+did not recommend approving it, and it pays the refund itself. Two more cases:
+
+```bash
+make refund ID=refund-1002 ORDER=A-1001 AMOUNT=89  REASON="arrived damaged"   # small and clear: no manager
+make refund ID=refund-1003 ORDER=A-1003 AMOUNT=150 REASON="changed my mind"   # late, and a repeat claimer
+```
+
+`make reject` takes the other branch. `make help` lists every target. The orders and customers are
+made up and ship inside the agent's image (`examples/refunds/agent/data.py`).
 
 ## Deploying an agent
 
@@ -143,6 +156,19 @@ builds the image and hands it to the platform, which then runs the **freeze test
 
 A version that fails is removed and never reaches callers. A version that passes becomes the one
 new agents are created from; agents already running keep the version they started on.
+
+### Calling outside services
+
+An agent can reach nothing outside the cluster unless its `agent.conf` says so:
+
+```
+OUTBOUND_HOST=api.openai.com      # the one outside address this agent may call
+OUTBOUND_SECRET=openai/api-key    # secret name / key, in the team's namespace (team-<team>)
+```
+
+Calls to that address leave through Substrate's egress gateway, which replaces the `Authorization`
+header with the secret's value. The agent sends a placeholder and never holds the key, so the key
+cannot leak from the agent or end up in a snapshot. Every other address stays blocked.
 
 ### What the platform expects of an agent
 
@@ -186,12 +212,14 @@ A solution team needs the first row. The rest are for whoever operates the platf
   work in progress instead of repeating it.
 - **Agent versions are immutable.** Each is named after its image digest. Moving a running agent to
   a new version restarts it without its memory.
+- **The gateway re-encrypts outbound HTTPS** when it adds a key, so an agent has to trust the gateway's
+  certificate authority. The platform mounts it into every agent and points `SSL_CERT_FILE` at it.
 - **The router allowlist is set when Substrate is installed.** `make substrate` passes the agent
   manager's identity; `scripts/deploy-platform.sh` adds it to an existing install.
 
 ## Not done yet
 
-- A real agent. Calling a model needs a network rule and a credential per agent.
+- More than one outside address or secret per agent, and headers other than `Authorization`.
 - Authentication on the agent lifecycle manager. Anything that can reach it can use it.
 - A dedicated human-approval step with reminders and deadlines. Today a workflow waits for its own signal.
 - Connectors for engines other than Temporal. They can already use the HTTP API.

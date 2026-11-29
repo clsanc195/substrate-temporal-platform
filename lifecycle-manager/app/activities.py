@@ -8,12 +8,13 @@ written to be safe to run twice.
 import asyncio
 
 import grpc
+from google.protobuf import json_format
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 import ateapi_pb2 as pb  # generated at image build from proto/ateapi.proto
 
-from . import substrate
+from . import definitions, substrate
 from .models import ActorRef, AskRequest, AskResult, Placement
 
 _REJECTED = {grpc.StatusCode.INVALID_ARGUMENT, grpc.StatusCode.NOT_FOUND, grpc.StatusCode.PERMISSION_DENIED}
@@ -40,13 +41,26 @@ class SubstrateActivities:
             try:
                 await control.CreateActor(request)
             except grpc.aio.AioRpcError as err:
-                if err.code() == grpc.StatusCode.ALREADY_EXISTS:
-                    return  # a retry of a call that already succeeded
                 if err.code() in _REJECTED:
                     raise ApplicationError(
                         f"create actor rejected: {err.details()}", type="CreateRejected", non_retryable=True
                     ) from err
-                raise
+                if err.code() != grpc.StatusCode.ALREADY_EXISTS:  # else: a retry of a call that already succeeded
+                    raise
+
+            # Outbound access is closed unless the agent's version asked for
+            # some. The rules are set here, before the agent first runs.
+            outbound = await definitions.outbound_of(self._cfg, actor.atespace, actor.template)
+            if outbound:
+                policy = json_format.ParseDict(
+                    {"metadata": {"atespace": actor.atespace, "name": "default"},
+                     "rules": definitions.egress_rules(actor.atespace, outbound)}, pb.EgressPolicy())
+                try:
+                    await control.CreateActorEgressPolicy(
+                        pb.CreateActorEgressPolicyRequest(actor=_ref(actor), egress_policy=policy))
+                except grpc.aio.AioRpcError as err:
+                    if err.code() != grpc.StatusCode.ALREADY_EXISTS:
+                        raise
 
     @activity.defn(name="ResumeActor")
     async def resume_actor(self, actor: ActorRef) -> Placement:

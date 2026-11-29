@@ -11,11 +11,12 @@ ATE := kubectl ate
 QUIET := 2> >(grep -v 'no --token-file given' >&2)
 
 ID     ?= refund-1001
+ORDER  ?= A-1002
 AMOUNT ?= 480
-REASON ?= arrived broken
+REASON ?= it stopped working after two days
 BY     ?= dana
 
-.PHONY: help deps cluster substrate platform example up down refund refund-status approve reject agents \
+.PHONY: help deps cluster substrate platform example openai-key up down refund refund-status approve reject agents \
         hosts agent-logs ui headlamp-token
 
 help:
@@ -43,6 +44,14 @@ platform: ## Deploy the platform: agent lifecycle manager, its private Temporal,
 example: ## Deploy the example team: their agent, workflow engine and worker
 	./scripts/deploy-example.sh
 
+openai-key: ## Store the refunds team's OpenAI key as a cluster secret. Reads OPENAI_API_KEY from the environment or .env
+	@if [ -z "$$OPENAI_API_KEY" ] && [ -f .env ]; then set -a; source ./.env; set +a; fi; \
+	  test -n "$$OPENAI_API_KEY" || { echo "Set OPENAI_API_KEY in your environment, or in a file named .env"; exit 1; }; \
+	  printf %s "$$OPENAI_API_KEY" | kubectl -n team-refunds create secret generic openai \
+	    --from-file=api-key=/dev/stdin --dry-run=client -o yaml | kubectl replace --force -f - >/dev/null 2>&1 \
+	  || printf %s "$$OPENAI_API_KEY" | kubectl -n team-refunds create secret generic openai --from-file=api-key=/dev/stdin >/dev/null
+	@echo "Stored as secret team-refunds/openai. The agent never sees it: the platform adds it to calls to api.openai.com."
+
 up: deps cluster substrate platform example ## Everything, from nothing
 
 down: ## Delete the kind cluster and registry
@@ -50,9 +59,9 @@ down: ## Delete the kind cluster and registry
 
 ## --- The example business process (run as the refunds team) ----------------
 
-refund: ## Start a refund request:  make refund ID=refund-1001 AMOUNT=480
+refund: ## Start a refund request:  make refund ID=refund-1001 ORDER=A-1002 AMOUNT=480 REASON="..."
 	$(TEAM_TEMPORAL) workflow start --type RefundRequest --task-queue refunds --workflow-id $(ID) \
-	  --input '{"order_id":"$(ID)","amount":$(AMOUNT),"reason":"$(REASON)"}'
+	  --input '{"order_id":"$(ORDER)","amount":$(AMOUNT),"reason":"$(REASON)"}'
 
 refund-status: ## Where a refund request stands:  make refund-status ID=refund-1001
 	@$(TEAM_TEMPORAL) workflow query --workflow-id $(ID) --type status | sed -n 's/.*QueryResult  //p' | python3 -m json.tool

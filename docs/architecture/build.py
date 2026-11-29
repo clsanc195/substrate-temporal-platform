@@ -95,15 +95,15 @@ ENDPOINTS = [
          note="The identity is created the first time it is needed and never changes afterwards, including across a freeze. "
               "The deploy check uses it to confirm that two copies differ and that memory survives."),
     dict(verb="POST", path="/v1/asks", what="Here is a piece of work.", team=True,
-         request={"id": ASK_ID, "input": {"task": "review", "order_id": "refund-1001", "amount": 480, "reason": "arrived broken"}},
+         request={"id": ASK_ID, "input": {"task": "review", "order_id": "A-1002", "amount": 480, "reason": "it stopped working after two days"}},
          status="202 Accepted", response={"id": ASK_ID, "status": "running", "output": None, "error": "", "progress": None},
          note="The library answers at once and runs the function registered with <code>@agent.on_message</code> in the background, "
               "passing it <code>input</code>. There is one function per agent, so every piece of work goes to it. "
               "Sending the same <code>id</code> again returns the existing record with <code>200</code> and does not start the work a second time."),
     dict(verb="GET", path="/v1/asks/<id>", what="How is that piece of work going?",
          status="200 OK", response={"id": ASK_ID, "status": "done",
-                                    "output": {"recommendation": "refund in full", "amount": 480, "needs_approval": True},
-                                    "error": "", "progress": "checking the refund policy"},
+                                    "output": {"recommendation": "approve", "reasons": "Delivered 6 days ago and reported faulty."},
+                                    "error": "", "progress": "investigating the request"},
          note="<code>status</code> is <code>running</code>, <code>done</code> or <code>failed</code>. <code>output</code> is whatever the team's function returned. "
               "If the function raised an error, <code>status</code> is <code>failed</code> and <code>error</code> says why. An unknown <code>id</code> gets <code>404</code>."),
 ]
@@ -153,16 +153,69 @@ A = "examples/refunds/agent/agent.py"; W = "examples/refunds/workflow/workflow.p
 K = "examples/refunds/workflow/worker.py"; C = "examples/refunds/agent/agent.conf"
 L = "lifecycle-manager/app/lifecycle.py"; H = "sdk/platform_sdk/temporal/__init__.py"; G = "sdk/platform_agent/server.py"
 
-team_agent = render(A, [(11, 55), (69, 70)], ["@agent.on_message", "ctx.memory", "agent.serve()"])
-team_wf = render(W, [(53, 76)], ["agent(", ".ask("])
+team_agent = render(A, [(61, 88), (91, 119), (124, 125)], ["@agent.on_message", "InMemorySaver()", "added-by-the-platform", "agent.serve()"])
+team_wf = render(W, [(60, 89)], ["agent(", ".ask("])
 team_wire = "\n".join([
-    render(K, [(17, 23)], ["platform_worker_options"], tag=True),
-    render(C, [(2, 5)], python=False, tag=True),
+    render(K, [(17, 26)], ["platform_worker_options"], tag=True),
+    render(C, [(2, 9)], python=False, tag=True),
     shell("scripts/deploy-agent.sh examples/refunds/agent"),
 ])
 plat_life = render(L, [(82, 102), (108, 112), (137, 140)], ["execute_activity("])
 plat_sdk = render(H, [(56, 72), (105, 116)], ["execute_activity(", "handle.release()"])
 plat_agent = render(G, [(93, 105), (112, 123)], ["self._handler = fn", "if not self._instance_id", "if ask_id in self._asks"])
+
+AGENT_GRAPH = """    <figure>
+      <h3 class="fig-title">The agent loop</h3>
+      <div class="plate">
+        <svg viewBox="0 0 1240 372" role="img" aria-label="The example agent's reasoning loop. A message arrives and goes to a step named think, where the OpenAI model reads the conversation. The model either answers, and the answer goes back to the caller, or asks for a tool. The tools step runs look_up_order or refund_history and returns the result to think. Calls to the model leave through the platform's gateway, which adds the key. The conversation is kept in the agent's memory.">
+          <defs>
+            <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0 0.6 L10 5 L0 9.4 z" class="d-head"/></marker>
+          </defs>
+
+          <!-- what stays in the agent's memory -->
+          <rect x="470" y="124" width="300" height="218" rx="12" class="d-teambox"/>
+          <text x="620" y="362" text-anchor="middle" class="d-p">The conversation so far stays in the agent's memory, so it survives a freeze.</text>
+
+          <!-- the model, outside the platform -->
+          <rect x="500" y="16" width="240" height="56" rx="8" class="d-ext"/>
+          <text x="620" y="40" text-anchor="middle" class="d-h">OpenAI model</text>
+          <text x="620" y="58" text-anchor="middle" class="d-p">outside the platform</text>
+          <line x1="620" y1="72" x2="620" y2="140" class="d-arrow" marker-start="url(#ah4)" marker-end="url(#ah4)"/>
+          <rect x="540" y="96" width="160" height="20" rx="10" class="d-pill"/>
+          <text x="620" y="110" text-anchor="middle" class="d-m">gateway adds the key</text>
+
+          <!-- in -->
+          <rect x="130" y="146" width="220" height="52" rx="7" class="d-card"/>
+          <text x="146" y="168" class="d-h">A message arrives</text>
+          <text x="146" y="186" class="d-p">review, or write message</text>
+          <line x1="350" y1="172" x2="499" y2="172" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="410" y="164" text-anchor="middle" class="d-l">start</text>
+
+          <!-- think -->
+          <rect x="500" y="140" width="240" height="64" rx="8" class="d-own"/>
+          <text x="620" y="167" text-anchor="middle" class="d-on-own">think</text>
+          <text x="620" y="186" text-anchor="middle" class="d-on-own" style="font-weight:400">the model answers, or asks for a tool</text>
+
+          <!-- tools -->
+          <line x1="580" y1="204" x2="580" y2="261" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="572" y="237" text-anchor="end" class="d-l">asks for a tool</text>
+          <line x1="660" y1="262" x2="660" y2="205" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="668" y="237" class="d-l">the result</text>
+          <rect x="500" y="262" width="240" height="64" rx="8" class="d-own"/>
+          <text x="620" y="289" text-anchor="middle" class="d-on-own">tools</text>
+          <text x="620" y="308" text-anchor="middle" class="d-on-own" style="font:400 10.5px var(--f-mono)">look_up_order · refund_history</text>
+
+          <!-- out -->
+          <line x1="740" y1="172" x2="889" y2="172" class="d-arrow" marker-end="url(#ah4)"/>
+          <text x="830" y="164" text-anchor="middle" class="d-l">answers</text>
+          <rect x="890" y="146" width="220" height="52" rx="7" class="d-card"/>
+          <text x="906" y="168" class="d-h">The answer goes back</text>
+          <text x="906" y="186" class="d-p">a recommendation, or a message</text>
+        </svg>
+      </div>
+      <figcaption><b>Figure 4.</b> The example agent's reasoning loop, built with LangGraph in <code>agent.py</code>. The model either answers or asks for a tool, and a tool's result goes back to the model. This shape is the team's choice. The platform sees only a message going in and an answer coming out.</figcaption>
+    </figure>
+"""
 
 def card(cls, tag_cls, tag, title, path, notes, rows, label):
     lis = "\n".join(f"          <li>{n}</li>" for n in notes)
@@ -181,7 +234,7 @@ def card(cls, tag_cls, tag, title, path, notes, rows, label):
     </article>
 '''
 
-code = f'''  <!-- ============================ CODE: THE TEAM ============================ -->
+code_team = f'''  <!-- ============================ CODE: THE TEAM ============================ -->
   <section id="code">
     <div class="sec-head">
       <span class="kicker">Code · the team's side</span>
@@ -190,30 +243,34 @@ code = f'''  <!-- ============================ CODE: THE TEAM ==================
     </div>
 
 {api_reference()}
-{card("c-agent", "t-own", "Solution team", "The agent", A + "<br>lines 11–55 and 69–70",
-      ["One function. It is given a message and returns an answer.",
-       "The first marked line registers it; the last starts it. Everything between is the team's own logic.",
-       "What it learns goes in <code>ctx.memory</code>. The refund task reads back what the review stored, even after a freeze.",
+{AGENT_GRAPH}
+{card("c-agent", "t-own", "Solution team", "The agent", A + "<br>lines 61–88, 91–119 and 124–125",
+      ["A small LangGraph loop on an OpenAI model: think, use a tool, think again. The framework and the model are the team's choice.",
+       "One function, registered with <code>@agent.on_message</code>, is given each message and returns an answer. The last line starts it.",
+       "The conversation is kept in the process's memory. The second task sends no order details and still gets the right answer, even after a freeze.",
+       "The API key in the code is a placeholder. The platform adds the real one to calls on their way to the model.",
        "They implement no web API. This team uses the platform's Python library, which answers the platform's calls and runs this function when work arrives. The reference above shows what it answers."],
       team_agent, "Excerpt from " + A)}
-{card("c-agent", "t-own", "Solution team", "The business workflow", W + "<br>lines 53–76",
+{card("c-agent", "t-own", "Solution team", "The business workflow", W + "<br>lines 60–89",
       ["The steps of a refund, in business terms, on the team's own engine.",
        "The marked lines are every contact with the platform: name an agent, ask it for work.",
-       "Line 65 can wait for days. Nothing here tells anyone to free the agent meanwhile."],
+       "The agent advises. Who must sign off, and paying the refund, stay in the workflow.",
+       "Line 73 can wait for days. Nothing here tells anyone to free the agent meanwhile."],
       team_wf, "Excerpt from " + W)}
 {card("c-agent", "t-own", "Solution team", "Connecting it", "worker.py, agent.conf, and one command",
       ["One marked line in their worker adds the platform's connector and the clean-up when a workflow ends.",
-       "Four settings name the agent, its team and its size.",
+       "The settings name the agent, its team and its size, the one outside address it may call, and the secret the platform adds to those calls.",
        "One command builds the agent, deploys it, and runs the freeze test."],
       team_wire, "Excerpts from the team's worker and settings")}
   </section>
+'''
 
-  <!-- ============================ CODE: THE PLATFORM ============================ -->
+code_platform = f'''  <!-- ============================ CODE: THE PLATFORM ============================ -->
   <section id="platform-code">
     <div class="sec-head">
       <span class="kicker">Code · the platform's side</span>
       <h2>What the platform does so they don't have to</h2>
-      <p>Highlights from the three pieces behind those few lines: the lifecycle manager that decides when agents wake and sleep, the agent construct a workflow calls, and the agent adapter that fits a team's function to the platform. All excerpts are from the repository, unedited.</p>
+      <p>Highlights from the three pieces behind a team's few lines: the lifecycle manager that decides when agents wake and sleep, the agent construct a workflow calls, and the agent adapter that fits a team's function to the platform. All excerpts are from the repository, unedited.</p>
     </div>
 
 {card("c-wf", "t-wf", "Platform", "Agent lifecycle manager", L + "<br>lines 82–102, 108–112, 137–140",
@@ -237,7 +294,7 @@ code = f'''  <!-- ============================ CODE: THE TEAM ==================
 
 
 head = (HERE / "page_head.html").read_text().rstrip("\n")
-body = (HERE / "page_body.html").read_text().replace("{{CODE}}", code)
+body = (HERE / "page_body.html").read_text().replace("{{CODE_TEAM}}", code_team).replace("{{CODE_PLATFORM}}", code_platform)
 fragment = head + "\n\n" + body
 (HERE / "fragment.html").write_text(fragment)
 (HERE / "index.html").write_text(

@@ -10,6 +10,7 @@ team's business logic.
 """
 
 import asyncio
+import json
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -23,6 +24,14 @@ from . import substrate
 
 _VERSION = re.compile(r"^(?P<kind>[a-z0-9]([-a-z0-9]*[a-z0-9])?)-(?P<digest>[0-9a-f]{10})$")
 POOL_LABELS = {"workload": "agents"}  # which sandbox hosts run agents
+
+# Outbound HTTPS from an agent is re-encrypted by the runtime's egress gateway,
+# so every agent is given the gateway's certificate authority to trust.
+TRUST_DIR = "/run/platform/trust"
+TRUST_FILE = f"{TRUST_DIR}/trust-bundle.pem"
+# Where a version's outbound rules are kept: on the version itself, so the
+# manager needs no database of its own to remember them.
+OUTBOUND_ENV = "PLATFORM_OUTBOUND"
 
 
 class DeployError(Exception):
@@ -76,14 +85,47 @@ async def current_version(cfg: substrate.Config, team: str, kind: str) -> str | 
     return max(ready, key=lambda t: t.metadata.create_time.ToNanoseconds()).metadata.name
 
 
+def egress_rules(team: str, outbound: list[dict]) -> list[dict]:
+    """Turns a version's outbound list into the runtime's egress rules.
+
+    Each entry is {"host": ..., "secret": "name/key" or ""}. With a secret, the
+    gateway replaces the agent's Authorization header with the secret's value,
+    read from the team's own namespace. The agent never holds the secret.
+    """
+    rules = []
+    for entry in outbound:
+        if entry.get("secret"):
+            name, key = entry["secret"].split("/", 1)
+            rules.append({"https": {"hostnames": [entry["host"]], "effects": {"replaceHeaders": [{
+                "header": "Authorization", "prefix": "Bearer ",
+                "credentialUri": f"ate-secret://k8s.io/default/team-{team}/{name}/{key}"}]}}})
+        else:
+            rules.append({"tlsPassthrough": {"hostnames": [entry["host"]]}})
+    return rules
+
+
+async def outbound_of(cfg: substrate.Config, team: str, version: str) -> list[dict]:
+    """The outbound list a version was deployed with."""
+    async with substrate.control(cfg) as control:
+        template = await control.GetActorTemplate(pb.GetActorTemplateRequest(actor_template=_ref(team, version)))
+    for container in template.containers:
+        for env in container.env:
+            if env.name == OUTBOUND_ENV:
+                return json.loads(env.value)
+    return []
+
+
 async def deploy(cfg: substrate.Config, team: str, kind: str, image: str, cpu_millicores: int,
-                 memory_mb: int, command: list[str] | None) -> DeployResult:
+                 memory_mb: int, command: list[str] | None, outbound: list[dict] | None = None) -> DeployResult:
     version = version_name(kind, image)
     container: dict = {
         "name": "agent",
         "image": image,
         # The wake call returns only once the agent answers here.
         "wakeupProbe": {"httpGet": {"path": "/health", "port": 80}},
+        "env": [{"name": "SSL_CERT_FILE", "value": TRUST_FILE},
+                {"name": OUTBOUND_ENV, "value": json.dumps(outbound or [])}],
+        "volumeMounts": [{"name": "trust", "mountPath": TRUST_DIR}],
     }
     if command:
         container["command"] = command
@@ -92,6 +134,8 @@ async def deploy(cfg: substrate.Config, team: str, kind: str, image: str, cpu_mi
             "metadata": {"atespace": team, "name": version},
             "workerSelector": {"matchLabels": POOL_LABELS},
             "containers": [container],
+            "volumes": [{"name": "trust", "systemInfo": {"dataSources": [{"trustBundle": {
+                "names": ["egress-mitm.ate.dev", "system-roots.ate.dev"], "path": "trust-bundle.pem"}}]}}],
             "resources": {"limits": {"cpuMillicores": cpu_millicores, "memoryBytes": memory_mb * 1024 * 1024}},
             # Capture process memory, not just files, so the agent's state survives a freeze.
             "snapshotConfig": {"preferredFidelity": "SNAPSHOT_FIDELITY_MEMORY"},
