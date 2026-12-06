@@ -1,4 +1,4 @@
-# Agent platform POC
+# Agent platform
 
 A platform that runs agents for solution teams. A team brings an agent and a business workflow.
 The platform wakes the agent when there is work, freezes it when there is none, and brings it back

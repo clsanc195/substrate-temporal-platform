@@ -12,7 +12,7 @@ metadata:
 ---
 # The platform's private Temporal: it keeps the agent lifecycle manager's bookkeeping
 # durable. Teams never connect to it. A dev server (one process, SQLite file)
-# is enough for a POC; use the Helm chart and Postgres on GKE.
+# is enough to run locally; use the Helm chart and Postgres on GKE.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
